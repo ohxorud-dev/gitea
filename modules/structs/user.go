@@ -83,6 +83,9 @@ type UserSettings struct {
 	// Privacy
 	HideEmail    bool `json:"hide_email"`
 	HideActivity bool `json:"hide_activity"`
+
+	// one of "enabled", "andyourown", "onmention" or "disabled"
+	EmailNotificationsPreference string `json:"email_notifications_preference"`
 }
 
 // UserSettingsOptions represents options to change user settings
@@ -98,6 +101,9 @@ type UserSettingsOptions struct {
 	// Privacy
 	HideEmail    *bool `json:"hide_email"`
 	HideActivity *bool `json:"hide_activity"`
+
+	// one of "enabled", "andyourown", "onmention" or "disabled"; cannot be changed if email notifications are disabled on the instance
+	EmailNotificationsPreference *string `json:"email_notifications_preference"`
 }
 
 // RenameUserOption options when renaming a user

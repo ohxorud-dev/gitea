@@ -6,6 +6,7 @@ package user
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	audit_model "gitea.dev/models/audit"
 	auth_model "gitea.dev/models/auth"
@@ -186,7 +187,12 @@ func UpdateUser(ctx context.Context, u *user_model.User, opts *UpdateOptions) er
 	}
 
 	if opts.EmailNotificationsPreference.Has() {
-		u.EmailNotificationsPreference = opts.EmailNotificationsPreference.Value()
+		preference := opts.EmailNotificationsPreference.Value()
+		validPreferences := []string{user_model.EmailNotificationsEnabled, user_model.EmailNotificationsAndYourOwn, user_model.EmailNotificationsOnMention, user_model.EmailNotificationsDisabled}
+		if preference != u.EmailNotificationsPreference && !slices.Contains(validPreferences, preference) {
+			return util.ErrorWrap(util.ErrUnprocessableContent, "invalid email notification preference: %q", preference)
+		}
+		u.EmailNotificationsPreference = preference
 
 		cols = append(cols, "email_notifications_preference")
 	}

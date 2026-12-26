@@ -45,17 +45,8 @@ func NotificationsEmailPost(ctx *context.Context) {
 		return
 	}
 
-	preference := ctx.FormString("preference")
-	if !(preference == user_model.EmailNotificationsEnabled ||
-		preference == user_model.EmailNotificationsOnMention ||
-		preference == user_model.EmailNotificationsDisabled ||
-		preference == user_model.EmailNotificationsAndYourOwn) {
-		ctx.Flash.Error(ctx.Tr("invalid_data", preference))
-		ctx.Redirect(setting.AppSubURL + "/user/settings/notifications")
-		return
-	}
 	opts := &user.UpdateOptions{
-		EmailNotificationsPreference: optional.Some(preference),
+		EmailNotificationsPreference: optional.Some(ctx.FormString("preference")),
 	}
 	if err := user.UpdateUser(ctx, ctx.Doer, opts); err != nil {
 		ctx.ServerErrorAuto(err)

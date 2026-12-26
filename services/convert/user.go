@@ -129,6 +129,8 @@ func User2UserSettings(user *user_model.User) api.UserSettings {
 		HideEmail:     user.KeepEmailPrivate,
 		HideActivity:  user.KeepActivityPrivate,
 		DiffViewStyle: user.DiffViewStyle,
+
+		EmailNotificationsPreference: user.EmailNotificationsPreference,
 	}
 }
 

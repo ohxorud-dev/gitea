@@ -35812,6 +35812,11 @@
           "type": "string",
           "x-go-name": "DiffViewStyle"
         },
+        "email_notifications_preference": {
+          "description": "one of \"enabled\", \"andyourown\", \"onmention\" or \"disabled\"",
+          "type": "string",
+          "x-go-name": "EmailNotificationsPreference"
+        },
         "full_name": {
           "type": "string",
           "x-go-name": "FullName"
@@ -35855,6 +35860,11 @@
         "diff_view_style": {
           "type": "string",
           "x-go-name": "DiffViewStyle"
+        },
+        "email_notifications_preference": {
+          "description": "one of \"enabled\", \"andyourown\", \"onmention\" or \"disabled\"; cannot be changed if email notifications are disabled on the instance",
+          "type": "string",
+          "x-go-name": "EmailNotificationsPreference"
         },
         "full_name": {
           "type": "string",

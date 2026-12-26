@@ -33,6 +33,9 @@ func WebThemeList(ctx *context.Context) {
 
 func WebThemeApply(ctx *context.Context) {
 	themeName := ctx.FormString("theme")
+	if webtheme.GetThemeMetaInfo(themeName) == nil {
+		return
+	}
 	if ctx.Doer != nil {
 		opts := &user_service.UpdateOptions{Theme: optional.Some(themeName)}
 		_ = user_service.UpdateUser(ctx, ctx.Doer, opts)

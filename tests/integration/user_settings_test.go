@@ -10,11 +10,13 @@ import (
 	"testing"
 
 	auth_model "gitea.dev/models/auth"
+	"gitea.dev/models/db"
 	"gitea.dev/models/unittest"
 	user_model "gitea.dev/models/user"
 	"gitea.dev/modules/cache"
 	"gitea.dev/modules/container"
 	"gitea.dev/modules/setting"
+	api "gitea.dev/modules/structs"
 	"gitea.dev/modules/test"
 	"gitea.dev/modules/translation"
 	"gitea.dev/services/mailer"
@@ -22,6 +24,7 @@ import (
 	"gitea.dev/tests"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestUserSettings(t *testing.T) {
@@ -38,10 +41,12 @@ func TestUserSettings(t *testing.T) {
 	t.Run("Applications", testUserSettingsApplications)
 	t.Run("Keys", testUserSettingsKeys)
 	t.Run("Secrets", testUserSettingsSecrets)
+	t.Run("APIUnknownValues", testUserSettingsAPIUnknownValues)
 	t.Run("RenameInvalidUsername", testRenameInvalidUsername)
 	t.Run("RenameReservedUsername", testRenameReservedUsername)
 	t.Run("ChangeFullName", testChangeFullName)
 	t.Run("LocationMapLink", testUserLocationMapLink)
+	t.Run("APIEmailNotifications", testUserSettingsAPIEmailNotifications)
 	t.Run("RenameUsername", testRenameUsername)
 }
 
@@ -568,6 +573,32 @@ func testChangeFullName(t *testing.T) {
 	})
 }
 
+func testUserSettingsAPIEmailNotifications(t *testing.T) {
+	patch := func(t *testing.T, preference string, expectedStatus int) {
+		t.Helper()
+		req := NewRequestWithJSON(t, "PATCH", "/api/v1/user/settings", &api.UserSettingsOptions{EmailNotificationsPreference: &preference})
+		MakeRequest(t, req.AddBasicAuth("user2"), expectedStatus)
+	}
+	assertStored := func(t *testing.T, preference string) {
+		t.Helper()
+		resp := MakeRequest(t, NewRequest(t, "GET", "/api/v1/user/settings").AddBasicAuth("user2"), http.StatusOK)
+		assert.Equal(t, preference, DecodeJSON(t, resp, &api.UserSettings{}).EmailNotificationsPreference)
+	}
+
+	for _, preference := range []string{"andyourown", "onmention", "disabled", "enabled"} {
+		patch(t, preference, http.StatusOK)
+		assertStored(t, preference)
+	}
+	patch(t, "", http.StatusUnprocessableEntity)
+	patch(t, "all", http.StatusUnprocessableEntity)
+	assertStored(t, "enabled")
+
+	defer test.MockVariableValue(&setting.Service.EnableNotifyMail, false)()
+	patch(t, "enabled", http.StatusOK) // sending back the stored value is not a change
+	patch(t, "disabled", http.StatusForbidden)
+	assertStored(t, "enabled")
+}
+
 func testRenameUsername(t *testing.T) {
 	session := loginUser(t, "user2")
 	req := NewRequestWithValues(t, "POST", "/user/settings", map[string]string{
@@ -598,4 +629,31 @@ func testUserLocationMapLink(t *testing.T) {
 	resp := session.MakeRequest(t, req, http.StatusOK)
 	htmlDoc := NewHTMLParser(t, resp.Body)
 	AssertHTMLElement(t, htmlDoc, `a[href="https://example/foo/A%2Fb"]`, true)
+}
+
+func testUserSettingsAPIUnknownValues(t *testing.T) {
+	token := getUserToken(t, "user2", auth_model.AccessTokenScopeWriteUser)
+	patch := func(opts *api.UserSettingsOptions, status int) {
+		MakeRequest(t, NewRequestWithJSON(t, "PATCH", "/api/v1/user/settings", opts).AddTokenAuth(token), status)
+	}
+	// a theme which is no longer installed must not fail a request which only sends it back
+	_, err := db.GetEngine(t.Context()).ID(2).Cols("theme").Update(&user_model.User{Theme: "removed"})
+	require.NoError(t, err)
+	patch(&api.UserSettingsOptions{Language: new("zh-CN"), Theme: new("removed"), DiffViewStyle: new("split")}, http.StatusOK)
+
+	for _, opts := range []*api.UserSettingsOptions{
+		{Language: new("english")},
+		{Theme: new("nope")},
+		{DiffViewStyle: new("sideways")},
+	} {
+		opts.Location = new("not stored")
+		patch(opts, http.StatusUnprocessableEntity)
+	}
+	loginUser(t, "user2").MakeRequest(t, NewRequest(t, "POST", "/-/web-theme/apply?theme=nope"), http.StatusOK)
+
+	user := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: 2})
+	assert.Equal(t, []string{"zh-CN", "removed", "split"}, []string{user.Language, user.Theme, user.DiffViewStyle})
+	assert.NotEqual(t, "not stored", user.Location)
+
+	patch(&api.UserSettingsOptions{Language: new(""), Theme: new(""), DiffViewStyle: new("")}, http.StatusOK)
 }
