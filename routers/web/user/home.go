@@ -6,6 +6,7 @@ package user
 
 import (
 	"bytes"
+	"errors"
 	"net/http"
 	"path"
 	"regexp"
@@ -20,6 +21,7 @@ import (
 	"gitea.dev/models/db"
 	issues_model "gitea.dev/models/issues"
 	"gitea.dev/models/organization"
+	access_model "gitea.dev/models/perm/access"
 	"gitea.dev/models/renderhelper"
 	repo_model "gitea.dev/models/repo"
 	"gitea.dev/models/unit"
@@ -369,6 +371,22 @@ var issueReposQueryPattern = sync.OnceValue(func() *regexp.Regexp {
 	return regexp.MustCompile(`^\[\d+(,\d+)*,?\]$`)
 })
 
+// findReadableRepoID returns 0 for both missing and unreadable repositories, so callers can't reveal which one it is
+func findReadableRepoID(ctx *context.Context, fullName string, unitType unit.Type) (int64, error) {
+	ownerName, repoName, _ := strings.Cut(fullName, "/")
+	repo, err := repo_model.GetRepositoryByOwnerAndName(ctx, ownerName, repoName)
+	if errors.Is(err, util.ErrNotExist) {
+		return 0, nil
+	} else if err != nil {
+		return 0, err
+	}
+	perm, err := access_model.GetDoerRepoPermission(ctx, repo, ctx.Doer)
+	if err != nil {
+		return 0, err
+	}
+	return util.Iif(perm.CanRead(unitType), repo.ID, 0), nil
+}
+
 func buildIssueOverview(ctx *context.Context, unitType unit.Type) {
 	// ----------------------------------------------------
 	// Determine user; can be either user or organization.
@@ -481,6 +499,20 @@ func buildIssueOverview(ctx *context.Context, unitType unit.Type) {
 		// So we need search issues in all public repos.
 		opts.AllPublic = true
 	}
+	repoFullName := ctx.FormString("repo")
+	ctx.Data["FilterRepoFullName"] = repoFullName
+	if repoFullName != "" {
+		repoID, err := findReadableRepoID(ctx, repoFullName, unitType)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		if ctx.Doer.ID != ctxUser.ID && !accessibleRepos.Contains(repoID) {
+			repoID = 0 // not in the organization or team
+		}
+		opts.RepoIDs = []int64{repoID}
+		opts.AllPublic = false
+	}
 	applyIssueFilterMode(opts, filterMode, ctx.Doer.ID)
 
 	// keyword holds the search term entered into the search field.
@@ -501,6 +533,7 @@ func buildIssueOverview(ctx *context.Context, unitType unit.Type) {
 	// Get IDs for labels (a filter option for issues/pulls).
 	// Required for IssuesOptions.
 	selectedLabels := ctx.FormString("labels")
+	ctx.Data["SelectLabels"] = selectedLabels // only organizations get it from PrepareFilterIssueLabels
 	if len(selectedLabels) > 0 && selectedLabels != "0" {
 		var err error
 		opts.LabelIDs, err = base.StringsToInt64s(strings.Split(selectedLabels, ","))
@@ -722,7 +755,7 @@ func getUserIssueStats(ctx *context.Context, ctxUser *user_model.User, filterMod
 		// it's not enough to show the repos that the doer owns or has been explicitly granted access to,
 		// because the doer may create issues or be mentioned in any public repo.
 		// So we need search issues in all public repos.
-		o.AllPublic = doerID == ctxUser.ID
+		o.AllPublic = doerID == ctxUser.ID && ctx.FormString("repo") == ""
 	})
 
 	// Open/Closed are for the tabs of the issue list

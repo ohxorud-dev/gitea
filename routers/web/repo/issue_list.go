@@ -344,8 +344,6 @@ func prepareIssueFilterAndList(ctx *context.Context, milestoneID int64, projectI
 		return
 	}
 
-	showArchivedLabels := ctx.FormBool("archived_labels")
-	ctx.Data["ShowArchivedLabels"] = showArchivedLabels
 	ctx.Data["PinnedIssues"] = pinned
 	ctx.Data["IsRepoAdmin"] = ctx.Repo.Permission.IsAdmin()
 	ctx.Data["IssueStats"] = issueStats

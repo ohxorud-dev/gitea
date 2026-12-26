@@ -9,6 +9,7 @@
 			<input type="hidden" name="assignee" value="{{$.AssigneeID}}">
 			<input type="hidden" name="poster" value="{{$.PosterUsername}}">
 			<input type="hidden" name="sort" value="{{$.SortType}}">
+			{{if $.ShowArchivedLabels}}<input type="hidden" name="archived_labels" value="true">{{end}}
 		{{end}}
 		{{template "shared/search/input" dict "Value" .Keyword}}
 		{{if .PageIsIssueList}}

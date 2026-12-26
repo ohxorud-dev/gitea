@@ -4,7 +4,7 @@
 	<div class="ui container">
 		{{template "base/alert" .}}
 		<div class="flex-container">
-			{{$queryLink := QueryBuild "?" "type" $.ViewType "sort" $.SortType "state" $.State "q" $.Keyword "labels" .SelectLabels "search_mode" $.SelectedSearchMode}}
+			{{$queryLink := QueryBuild "?" "type" $.ViewType "sort" $.SortType "state" $.State "q" $.Keyword "labels" .SelectLabels "search_mode" $.SelectedSearchMode "archived_labels" (Iif $.ShowArchivedLabels "true") "repo" $.FilterRepoFullName}}
 			<div class="flex-container-nav">
 				{{if not .ContextUser.IsOrganization}}<div class="ui secondary menu dashboard-context">{{template "user/dashboard/context_selectors" .}}</div>{{end}}
 				<div class="ui secondary vertical filter menu tw-bg-transparent">
@@ -41,11 +41,11 @@
 			<div class="flex-container-main content">
 				<div class="list-header">
 					<div class="small-menu-items ui compact tiny menu list-header-toggle flex-items-block">
-						<a class="item{{if not .IsShowClosed}} active{{end}}" href="{{QueryBuild $queryLink "state" "open"}}">
+						<a class="item{{if not .IsShowClosed}} active{{end}}" href="{{QueryBuild $queryLinkWithFilter "state" "open"}}">
 							{{svg "octicon-issue-opened"}}
 							{{ctx.Locale.PrettyNumber .IssueStats.OpenCount}}&nbsp;{{ctx.Locale.Tr "repo.issues.open_title"}}
 						</a>
-						<a class="item{{if .IsShowClosed}} active{{end}}" href="{{QueryBuild $queryLink "state" "closed"}}">
+						<a class="item{{if .IsShowClosed}} active{{end}}" href="{{QueryBuild $queryLinkWithFilter "state" "closed"}}">
 							{{svg "octicon-issue-closed"}}
 							{{ctx.Locale.PrettyNumber .IssueStats.ClosedCount}}&nbsp;{{ctx.Locale.Tr "repo.issues.closed_title"}}
 						</a>
@@ -54,6 +54,11 @@
 						<input type="hidden" name="type" value="{{$.ViewType}}">
 						<input type="hidden" name="sort" value="{{$.SortType}}">
 						<input type="hidden" name="state" value="{{$.State}}">
+						<input type="hidden" name="labels" value="{{$.SelectLabels}}">
+						<input type="hidden" name="assignee" value="{{$.FilterAssigneeUsername}}">
+						<input type="hidden" name="poster" value="{{$.FilterPosterUsername}}">
+						{{if $.ShowArchivedLabels}}<input type="hidden" name="archived_labels" value="true">{{end}}
+						<input type="hidden" name="repo" value="{{$.FilterRepoFullName}}">
 						{{template "shared/search/combo" (dict
 							"Value" $.Keyword
 							"Placeholder" (ctx.Locale.Tr (Iif .PageIsPulls "search.pull_kind" "search.issue_kind"))
@@ -63,10 +68,26 @@
 						)}}
 					</form>
 
-					<div class="list-header-filters ui secondary menu tw-m-0">
+					<div class="list-header-filters ui secondary menu tw-m-0 tw-shrink tw-flex-wrap">
 						{{if $.Labels}}
 							{{template "repo/issue/filter_item_label" dict "Labels" .Labels "QueryLink" $queryLinkWithFilter "SupportArchivedLabel" true}}
 						{{end}}
+
+						<div class="item ui dropdown custom" data-global-init="initRepoSwitcher" data-current-full-name="{{$.FilterRepoFullName}}"
+							data-query-url="{{AppSubUrl}}/repo/search?q={query}&archived=false{{if .ContextUser.IsOrganization}}&uid={{.ContextUser.ID}}{{if .Team}}&team_id={{.Team.ID}}{{end}}{{else}}&priority_owner_id={{.ContextUser.ID}}{{end}}"
+							data-filter-url="{{QueryBuild $queryLinkWithFilter "repo" NIL}}&repo={repo}"
+						>
+							{{ctx.Locale.Tr "repository"}} {{svg "octicon-triangle-down" 14 "dropdown icon"}}
+							<div class="menu flex-items-menu items-width-limit tw-left-0 tw-right-auto">{{/* near the left side, showing it leftward may go out of the viewport */}}
+								<div class="ui icon search input">
+									<i class="icon">{{svg "octicon-search" 16}}</i>
+									<input type="text" placeholder="{{ctx.Locale.Tr "search.repo_kind"}}">
+								</div>
+								<a class="item item-all" href="{{QueryBuild $queryLinkWithFilter "repo" NIL}}">
+									{{svg "octicon-check" 16 (Iif $.FilterRepoFullName "tw-invisible" "")}} {{ctx.Locale.Tr "all"}}
+								</a>
+							</div>
+						</div>
 
 						{{/* at the moment there is no easy way to get poster candidates on this page, so only show a username input, search for what the end user enters */}}
 						{{if ne $.ViewType "created_by"}}

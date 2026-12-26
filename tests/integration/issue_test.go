@@ -132,6 +132,46 @@ func TestIssueViews(t *testing.T) {
 			resp := session.MakeRequest(t, req, http.StatusOK)
 			htmlDoc := NewHTMLParser(t, resp.Body)
 			assert.Equal(t, "user2/repo1#1", strings.TrimSpace(htmlDoc.doc.Find("#issue-list .index[href='/user2/repo1/issues/1']").Text()))
+
+			assertFiltersKept := func(path, selector string, params ...string) {
+				doc := NewHTMLParser(t, session.MakeRequest(t, NewRequest(t, "GET", path), http.StatusOK).Body)
+				link, err := url.Parse(doc.doc.Find(selector).AttrOr("href", ""))
+				require.NoError(t, err)
+				for _, param := range params {
+					name, value, _ := strings.Cut(param, "=")
+					assert.Equal(t, value, link.Query().Get(name), "%s %s: %s", path, selector, name)
+					if input := doc.doc.Find(".list-header-search input[name=" + name + "]"); name != "sort" {
+						assert.Equal(t, value, input.AttrOr("value", ""), "%s search form: %s", path, name)
+					}
+				}
+			}
+			filters := []string{"sort=oldest", "labels=1", "assignee=user1", "poster=user1", "repo=user2/repo1"}
+			path := "/issues?type=your_repositories&" + strings.Join(filters, "&")
+			assertFiltersKept(path, "#issue-list .labels-list a", filters...)
+			assertFiltersKept(path, ".list-header-toggle a[href*='state=closed']", filters...)
+			assertFiltersKept("/user2/repo1/issues?poster=user1&sort=oldest&archived_labels=true", "#issue-list .labels-list a", "sort=oldest", "poster=user1", "archived_labels=true")
+		})
+		t.Run("dashboard repository filter", func(t *testing.T) {
+			sessionOther := loginUser(t, "user5") // can't access the private org3/repo3
+			for _, tc := range []struct {
+				session    *TestSession
+				path, repo string
+				issues     []string
+			}{
+				{session, "/issues", "user2/repo1", []string{"user2/repo1#1"}},
+				{session, "/pulls", "user2/repo1", []string{"user2/repo1#2", "user2/repo1#3", "user2/repo1#5"}},
+				{session, "/org/org3/issues", "org3/repo3", []string{"org3/repo3#1"}},
+				{session, "/org/org3/issues", "user2/repo1", nil},
+				{sessionOther, "/issues", "user2/repo1", []string{"user2/repo1#1"}},
+				{sessionOther, "/issues", "org3/repo3", nil},
+				{sessionOther, "/issues", "org3/missing", nil},
+			} {
+				resp := tc.session.MakeRequest(t, NewRequest(t, "GET", tc.path+"?repo="+tc.repo), http.StatusOK)
+				htmlDoc := NewHTMLParser(t, resp.Body)
+				issues := htmlDoc.Find("#issue-list .index").Map(func(_ int, s *goquery.Selection) string { return strings.TrimSpace(s.Text()) })
+				assert.ElementsMatch(t, tc.issues, issues, "%s %s", tc.path, tc.repo)
+				assert.Contains(t, htmlDoc.Find(".list-header-toggle .item.active").Text(), fmt.Sprintf("%d\u00a0", len(tc.issues)), "%s %s", tc.path, tc.repo)
+			}
 		})
 		t.Run("milestone", func(t *testing.T) {
 			req := NewRequest(t, "GET", "/user2/repo1/milestone/1")

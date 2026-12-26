@@ -279,6 +279,9 @@ func TestRepoProjectFilter(t *testing.T) {
 			assert.Equal(t, []string{"milestone1", "milestone3"}, getProjectMilestoneNames(htmlDoc))
 		})
 	}
+
+	resp := sess.MakeRequest(t, NewRequest(t, "GET", "/user2/repo1/projects/1?archived_labels=true"), http.StatusOK)
+	AssertHTMLElement(t, NewHTMLParser(t, resp.Body), `.label-filter-query-default[href*="archived_labels=true"]`, true)
 }
 
 func TestOrgProjectFilter(t *testing.T) {

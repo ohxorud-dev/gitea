@@ -13,7 +13,7 @@ import (
 	"gitea.dev/services/context"
 )
 
-// PrepareFilterIssueLabels reads the "labels" query parameter, sets `ctx.Data["Labels"]` and `ctx.Data["SelectLabels"]`
+// PrepareFilterIssueLabels reads the "labels" and "archived_labels" query parameters, sets `ctx.Data["Labels"]`, `ctx.Data["SelectLabels"]` and `ctx.Data["ShowArchivedLabels"]`
 func PrepareFilterIssueLabels(ctx *context.Context, repoID int64, owner *user_model.User) (ret struct {
 	AllLabels        []*issues_model.Label
 	SelectedLabelIDs []int64
@@ -68,6 +68,7 @@ func PrepareFilterIssueLabels(ctx *context.Context, repoID int64, owner *user_mo
 	}
 	ctx.Data["Labels"] = allLabels
 	ctx.Data["SelectLabels"] = selectLabels
+	ctx.Data["ShowArchivedLabels"] = ctx.FormBool("archived_labels")
 	ret.AllLabels = allLabels
 	return ret
 }
