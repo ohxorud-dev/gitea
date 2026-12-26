@@ -183,6 +183,30 @@ func TestWatchOptions(t *testing.T) {
 	assert.True(t, watch.IsWatchingAll())
 }
 
+func TestUnwatchAllRepos(t *testing.T) {
+	assert.NoError(t, unittest.PrepareTestDatabase())
+
+	user := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: 2})
+	watchModes := []repo_model.WatchMode{repo_model.WatchModeNormal, repo_model.WatchModeCustom, repo_model.WatchModeAuto, repo_model.WatchModeDont}
+	for i, mode := range watchModes {
+		repo := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: int64(i + 1)})
+		require.NoError(t, repo_model.WatchRepoWithOptions(t.Context(), user, repo, repo_model.WatchOptions{Mode: mode, WatchIssues: true}))
+	}
+	watchedRepos := func() []int64 {
+		repos, _, err := repo_model.SearchRepository(t.Context(), repo_model.SearchRepoOptions{Actor: user, Private: true, WatchedByID: user.ID})
+		require.NoError(t, err)
+		return repos.IDs()
+	}
+	assert.ElementsMatch(t, []int64{1, 2, 3}, watchedRepos())
+
+	require.NoError(t, repo_model.UnwatchAllRepos(t.Context(), user))
+	assert.Empty(t, watchedRepos())
+	unittest.AssertNotExistsBean(t, &repo_model.Watch{UserID: user.ID, RepoID: 3}) // auto watches are not turned into ignoring
+	unittest.AssertExistsAndLoadBean(t, &repo_model.Watch{UserID: user.ID, RepoID: 4, Mode: repo_model.WatchModeDont})
+	unittest.AssertExistsAndLoadBean(t, &repo_model.Watch{UserID: 1, RepoID: 1}) // other users keep their watches
+	unittest.CheckConsistencyFor(t, &repo_model.Repository{})
+}
+
 func TestWatchSelectedMode(t *testing.T) {
 	// a user without a watch row gets the dummy record, whose flags are the column defaults
 	assert.Equal(t, "participate", (&repo_model.Watch{Mode: repo_model.WatchModeNone, IncludePullRequests: true, IncludeIssues: true, IncludeReleases: true}).SelectedMode())

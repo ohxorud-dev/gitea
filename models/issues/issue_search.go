@@ -455,6 +455,12 @@ func applyReviewedCondition(sess db.Session, reviewedID int64) {
 }
 
 func applySubscribedCondition(sess db.Session, subscriberID int64) {
+	watchedRepoIDs := func(includeColumn string) *builder.Builder {
+		return builder.Select("repo_id").
+			From("watch").
+			Where(builder.And(builder.Eq{"user_id": subscriberID, includeColumn: true},
+				builder.In("mode", repo_model.WatchModeNormal, repo_model.WatchModeAuto, repo_model.WatchModeCustom)))
+	}
 	sess.And(
 		builder.
 			NotIn("issue.id",
@@ -475,12 +481,8 @@ func applySubscribedCondition(sess db.Session, subscriberID int64) {
 				Where(builder.Eq{"poster_id": subscriberID}),
 			),
 			builder.Eq{"issue.poster_id": subscriberID},
-			builder.In("issue.repo_id", builder.
-				Select("repo_id").
-				From("watch").
-				Where(builder.And(builder.Eq{"user_id": subscriberID},
-					builder.In("mode", repo_model.WatchModeNormal, repo_model.WatchModeAuto, repo_model.WatchModeCustom))),
-			),
+			builder.And(builder.Eq{"issue.is_pull": false}, builder.In("issue.repo_id", watchedRepoIDs("include_issues"))),
+			builder.And(builder.Eq{"issue.is_pull": true}, builder.In("issue.repo_id", watchedRepoIDs("include_pull_requests"))),
 		),
 	)
 }

@@ -177,6 +177,20 @@ func WatchRepoAuto(ctx context.Context, doer *user_model.User, repo *Repository,
 	return watchRepoByMode(ctx, watch, WatchModeNormal)
 }
 
+func watchedReposCond(userID int64) builder.Cond {
+	return builder.In("id", builder.Select("repo_id").From("watch").
+		Where(builder.Eq{"user_id": userID}.And(builder.Neq{"mode": WatchModeDont})))
+}
+
+// UnwatchAllRepos unwatches every repository the doer is watching, ignored repositories stay ignored
+func UnwatchAllRepos(ctx context.Context, doer *user_model.User) error {
+	return db.WithTx(ctx, func(ctx context.Context) error {
+		return db.Iterate(ctx, watchedReposCond(doer.ID), func(ctx context.Context, repo *Repository) error {
+			return WatchRepoWithOptions(ctx, doer, repo, WatchOptions{Mode: WatchModeNone})
+		})
+	})
+}
+
 type WatchOptions struct {
 	Mode WatchMode
 

@@ -3747,6 +3747,8 @@
   "notification.mark_page_as_read": "Mark this page as read",
   "notification.subscriptions": "Subscriptions",
   "notification.watching": "Watching",
+  "notification.unwatch_all": "Unwatch all",
+  "notification.unwatch_all_confirm": "Stop watching all repositories, including those not shown by the current filter?",
   "notification.no_subscriptions": "No subscriptions",
   "gpg.default_key": "Signed with default key",
   "gpg.error.extract_sign": "Failed to extract signature",

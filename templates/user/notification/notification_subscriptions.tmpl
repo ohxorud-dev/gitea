@@ -1,15 +1,22 @@
 {{template "base/head" .}}
 <div role="main" aria-label="{{.Title}}" class="page-content user notification">
 	<div class="ui container">
-		<div class="ui compact small menu small-menu-items">
-			<a href="{{AppSubUrl}}/notifications/subscriptions" class="{{if eq .Status 1}}active {{end}}item">
-				{{ctx.Locale.Tr "notification.subscriptions"}}
-			</a>
-			<a href="{{AppSubUrl}}/notifications/watching" class="{{if eq .Status 2}}active {{end}}item">
-				{{ctx.Locale.Tr "notification.watching"}}
-			</a>
+		<div class="flex-left-right">
+			<div class="ui compact small menu small-menu-items">
+				<a href="{{AppSubUrl}}/notifications/subscriptions" class="{{if eq .Status 1}}active {{end}}item">
+					{{ctx.Locale.Tr "notification.subscriptions"}}
+				</a>
+				<a href="{{AppSubUrl}}/notifications/watching" class="{{if eq .Status 2}}active {{end}}item">
+					{{ctx.Locale.Tr "notification.watching"}}
+				</a>
+			</div>
+			{{if .Watches}}
+				<button type="button" class="ui small button link-action" data-url="{{AppSubUrl}}/notifications/watching/unwatch-all"
+					data-modal-confirm="{{ctx.Locale.Tr "notification.unwatch_all_confirm"}}"
+				>{{ctx.Locale.Tr "notification.unwatch_all"}}</button>
+			{{end}}
 		</div>
-		<div class="ui top attached segment">
+		<div class="ui top attached segment" id="notification-subscriptions" data-fetch-trigger="fetch-reload">{{/* reload after "unsubscribe" */}}
 			{{if eq .Status 1}}
 				<div class="flex-left-right">
 					<div class="tw-flex">
@@ -64,7 +71,7 @@
 				{{if not .Issues}}
 					{{ctx.Locale.Tr "notification.no_subscriptions"}}
 				{{else}}
-					{{template "shared/issuelist" dict "listType" "dashboard"}}
+					{{template "shared/issuelist" dict "listType" "dashboard" "showUnsubscribe" true}}
 				{{end}}
 			{{else}}
 				{{template "shared/repo/search" .}}

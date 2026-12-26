@@ -187,6 +187,12 @@ func TestIssueQueries(t *testing.T) {
 				}
 			}
 		}
+
+		_, err := db.GetEngine(t.Context()).ID(5).Cols("mode", "include_issues").Update(&repo_model.Watch{Mode: repo_model.WatchModeCustom}) // user11 watches repo1
+		require.NoError(t, err)
+		issueIDs, _, err := issues_model.IssueIDs(t.Context(), &issues_model.IssuesOptions{SubscriberID: 11})
+		require.NoError(t, err)
+		assert.Equal(t, []int64{11, 9, 8, 3, 2}, issueIDs) // issues 1 and 5 of repo1 are not included
 	})
 
 	t.Run("Issue_loadTotalTimes", func(t *testing.T) {

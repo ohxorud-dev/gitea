@@ -1,5 +1,6 @@
 {{$root := ctx.RootData -}}
 {{$listType := .listType -}}
+{{$showUnsubscribe := .showUnsubscribe -}}
 <div id="issue-list" class="flex-divided-list items-with-main">
 	{{range $issue := $root.Issues}}
 		<div class="item">
@@ -121,7 +122,8 @@
 					{{end}}
 				</div>
 			</div>
-			{{if or $issue.Assignees $issue.NumComments}}
+			{{$canUnsubscribe := and $showUnsubscribe (not $issue.Repo.IsArchived)}}{{/* the watch route rejects archived repositories */}}
+			{{if or $issue.Assignees $issue.NumComments $canUnsubscribe}}
 			<div class="item-trailing">
 				{{if $issue.Assignees}}
 				<div class="tw-text-text-light">
@@ -138,6 +140,11 @@
 						{{svg "octicon-comment" 16}}{{$issue.NumComments}}
 					</a>
 				</div>
+				{{end}}
+				{{if $canUnsubscribe}}
+				<button type="button" class="btn interact-bg tw-p-2" data-fetch-method="post" data-fetch-url="{{$issue.Link}}/watch?watch=false" data-tooltip-content="{{ctx.Locale.Tr "repo.issues.unsubscribe"}}">
+					{{svg "octicon-mute"}}
+				</button>
 				{{end}}
 			</div>
 			{{end}}

@@ -400,6 +400,15 @@ func NotificationWatching(ctx *context.Context) {
 	ctx.HTML(http.StatusOK, tplNotificationSubscriptions)
 }
 
+// NotificationUnwatchAllPost unwatches all repositories of the signed-in user
+func NotificationUnwatchAllPost(ctx *context.Context) {
+	if err := repo_model.UnwatchAllRepos(ctx, ctx.Doer); err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.JSONRedirect(setting.AppSubURL + "/notifications/watching")
+}
+
 // NewAvailable returns the notification counts
 func NewAvailable(ctx *context.Context) {
 	total, err := db.Count[activities_model.Notification](ctx, activities_model.FindNotificationOptions{
