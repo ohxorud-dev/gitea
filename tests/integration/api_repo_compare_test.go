@@ -15,6 +15,7 @@ import (
 	user_model "gitea.dev/models/user"
 	"gitea.dev/modules/setting"
 	api "gitea.dev/modules/structs"
+	"gitea.dev/modules/test"
 	"gitea.dev/tests"
 
 	"github.com/stretchr/testify/assert"
@@ -29,7 +30,10 @@ func TestAPICompareBranches(t *testing.T) {
 		t.Run("CompareBranches", func(t *testing.T) {
 			defer tests.PrintCurrentTest(t)()
 
-			for _, separator := range []string{"...", ".."} {
+			for separator, expectedFiles := range map[string][]string{
+				"...": {"deleted link_hi", "deleted test.csv", "added test.txt"},
+				"..":  {"added test.txt"},
+			} {
 				req := NewRequest(t, "GET", "/api/v1/repos/user2/repo20/compare/remove-files-a"+separator+"remove-files-b").AddTokenAuth(token2)
 				apiResp := DecodeJSON(t, MakeRequest(t, req, http.StatusOK), &api.Compare{})
 				assert.Equal(t, 2, apiResp.TotalCommits)
@@ -38,7 +42,29 @@ func TestAPICompareBranches(t *testing.T) {
 				assert.Equal(t, "c8e31bc7688741a5287fcde4fbb8fc129ca07027", apiResp.MergeBaseCommit.SHA)
 				assert.Nil(t, apiResp.MergeBaseCommit.Stats)
 				assert.Nil(t, apiResp.MergeBaseCommit.Files)
+
+				var files []string
+				for _, file := range apiResp.Files {
+					files = append(files, file.Status+" "+file.Filename)
+				}
+				assert.Equal(t, expectedFiles, files)
+				assert.False(t, apiResp.FilesTruncated)
 			}
+
+			defer test.MockVariableValue(&setting.Git.MaxGitDiffFiles, 2)()
+			req := NewRequest(t, "GET", "/api/v1/repos/user2/repo20/compare/remove-files-a...remove-files-b").AddTokenAuth(token2)
+			apiResp := DecodeJSON(t, MakeRequest(t, req, http.StatusOK), &api.Compare{})
+			assert.Len(t, apiResp.Files, 2)
+			assert.True(t, apiResp.FilesTruncated)
+
+			req = NewRequest(t, "GET", "/api/v1/repos/user2/repo20/compare/remove-files-a...remove-files-b?page=2&limit=1").AddTokenAuth(token2)
+			resp := MakeRequest(t, req, http.StatusOK)
+			apiResp = DecodeJSON(t, resp, &api.Compare{})
+			assert.Equal(t, 2, apiResp.TotalCommits)
+			assert.Len(t, apiResp.Commits, 1)
+			assert.Nil(t, apiResp.Files)
+			assert.Equal(t, "2", resp.Header().Get("X-Total-Count"))
+			assert.Contains(t, resp.Header().Get("Link"), `rel="prev"`)
 		})
 
 		t.Run("CompareCommits", func(t *testing.T) {
@@ -102,6 +128,8 @@ func TestAPICompareBranches(t *testing.T) {
 			assert.Len(t, apiResp.Commits, 1)
 			require.NotNil(t, apiResp.MergeBaseCommit)
 			assert.Equal(t, setting.AppURL+"user12/repo10/commit/65f1bf27bc3bf70f64657658635e66094edbcb4d", apiResp.MergeBaseCommit.HTMLURL)
+			require.Len(t, apiResp.Files, 1)
+			assert.Equal(t, setting.AppURL+"user13/repo11/src/commit/"+apiResp.Commits[0].SHA+"/file.txt", apiResp.Files[0].HTMLURL)
 		})
 	})
 }

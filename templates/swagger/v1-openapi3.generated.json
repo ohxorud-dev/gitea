@@ -3934,6 +3934,17 @@
             "type": "array",
             "x-go-name": "Commits"
           },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/ChangedFile"
+            },
+            "type": "array",
+            "x-go-name": "Files"
+          },
+          "files_truncated": {
+            "type": "boolean",
+            "x-go-name": "FilesTruncated"
+          },
           "merge_base_commit": {
             "$ref": "#/components/schemas/Commit"
           },
@@ -22651,11 +22662,27 @@
             }
           },
           {
-            "description": "include a list of affected files for every commit in `commits` (disable for speedup, default 'true')",
+            "description": "include a list of affected files for every commit in `commits` and, on the first page, the files changed between base and head in `files` (disable for speedup, default 'true')",
             "in": "query",
             "name": "files",
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "description": "page number of commits to return (1-based); all commits are returned if both `page` and `limit` are omitted",
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "page size of commits",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer"
             }
           }
         ],

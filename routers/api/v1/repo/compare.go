@@ -8,10 +8,14 @@ import (
 
 	user_model "gitea.dev/models/user"
 	"gitea.dev/modules/git"
+	"gitea.dev/modules/setting"
 	api "gitea.dev/modules/structs"
+	"gitea.dev/modules/util"
+	"gitea.dev/routers/api/v1/utils"
 	"gitea.dev/services/context"
 	"gitea.dev/services/convert"
 	git_service "gitea.dev/services/git"
+	"gitea.dev/services/gitdiff"
 )
 
 // CompareDiff compare two branches or commits
@@ -54,8 +58,16 @@ func CompareDiff(ctx *context.APIContext) {
 	//   type: boolean
 	// - name: files
 	//   in: query
-	//   description: include a list of affected files for every commit in `commits` (disable for speedup, default 'true')
+	//   description: include a list of affected files for every commit in `commits` and, on the first page, the files changed between base and head in `files` (disable for speedup, default 'true')
 	//   type: boolean
+	// - name: page
+	//   in: query
+	//   description: page number of commits to return (1-based); all commits are returned if both `page` and `limit` are omitted
+	//   type: integer
+	// - name: limit
+	//   in: query
+	//   description: page size of commits
+	//   type: integer
 	// responses:
 	//   "200":
 	//     "$ref": "#/responses/Compare"
@@ -90,7 +102,16 @@ func CompareDiff(ctx *context.APIContext) {
 	verification := ctx.FormString("verification") == "" || ctx.FormBool("verification")
 	files := ctx.FormString("files") == "" || ctx.FormBool("files")
 
-	apiCommits := make([]*api.Commit, 0, len(compareInfo.Commits))
+	commits := compareInfo.Commits
+	totalCommits := len(commits)
+	if ctx.FormString("page") != "" || ctx.FormString("limit") != "" { // unpaginated by default for existing clients
+		listOptions := utils.GetListOptions(ctx)
+		commits = util.PaginateSlice(commits, listOptions.Page, listOptions.PageSize)
+		ctx.SetLinkHeader(int64(totalCommits), listOptions.PageSize)
+	}
+	ctx.SetTotalCountHeader(int64(totalCommits))
+
+	apiCommits := make([]*api.Commit, 0, len(commits))
 	userCache := make(map[string]*user_model.User)
 
 	var mergeBaseCommit *api.Commit
@@ -107,12 +128,12 @@ func CompareDiff(ctx *context.APIContext) {
 		}
 	}
 
-	for i := 0; i < len(compareInfo.Commits); i++ {
+	for _, commit := range commits {
 		apiCommit, err := convert.ToCommit(
 			ctx,
 			compareInfo.HeadRepo,
 			compareInfo.HeadGitRepo,
-			compareInfo.Commits[i],
+			commit,
 			userCache,
 			convert.ToCommitOptions{
 				Stat:         true,
@@ -127,11 +148,31 @@ func CompareDiff(ctx *context.APIContext) {
 		apiCommits = append(apiCommits, apiCommit)
 	}
 
-	ctx.JSON(http.StatusOK, &api.Compare{
-		TotalCommits:    len(compareInfo.Commits),
+	result := &api.Compare{
+		TotalCommits:    totalCommits,
 		Commits:         apiCommits,
 		MergeBaseCommit: mergeBaseCommit,
-	})
+	}
+	if files && ctx.FormInt("page") <= 1 && compareInfo.CompareBase != "" { // only on the first page, like GitHub
+		diff, err := gitdiff.GetDiffForAPI(ctx, compareInfo.HeadGitRepo, &gitdiff.DiffOptions{
+			DiffCommonOptions: gitdiff.DiffCommonOptions{
+				BeforeCommitID: compareInfo.CompareBase,
+				AfterCommitID:  compareInfo.HeadCommitID,
+			},
+			MaxLines: 0, // the line contents are not needed, additions and deletions are counted anyway
+			MaxFiles: setting.Git.MaxGitDiffFiles,
+		})
+		if err != nil {
+			ctx.APIErrorInternal(err)
+			return
+		}
+		result.FilesTruncated = diff.IsIncomplete
+		result.Files = make([]*api.ChangedFile, 0, len(diff.Files))
+		for _, file := range diff.Files {
+			result.Files = append(result.Files, convert.ToChangedFile(file, compareInfo.HeadRepo, compareInfo.HeadCommitID))
+		}
+	}
+	ctx.JSON(http.StatusOK, result)
 }
 
 // downloadCompareDiffOrPatch writes a comparison's raw diff or patch to the response.
