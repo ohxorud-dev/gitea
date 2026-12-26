@@ -9679,10 +9679,12 @@
           {
             "enum": [
               "pending",
+              "running",
               "success",
               "error",
               "failure",
-              "warning"
+              "warning",
+              "skipped"
             ],
             "type": "string",
             "description": "type of state",
@@ -19865,10 +19867,12 @@
           {
             "enum": [
               "pending",
+              "running",
               "success",
               "error",
               "failure",
-              "warning"
+              "warning",
+              "skipped"
             ],
             "type": "string",
             "description": "type of state",

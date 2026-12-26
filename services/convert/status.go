@@ -42,19 +42,19 @@ func ToCommitStatuses(ctx context.Context, statuses []*git_model.CommitStatus) [
 	return apiStatuses
 }
 
-// ToCombinedStatus converts List of CommitStatus to a CombinedStatus
-func ToCombinedStatus(ctx context.Context, commitID string, statuses []*git_model.CommitStatus, repo *api.Repository) *api.CombinedStatus {
+// ToCombinedStatus converts pageStatuses to a CombinedStatus, its state and total count cover allStatuses
+func ToCombinedStatus(ctx context.Context, commitID string, allStatuses, pageStatuses []*git_model.CommitStatus, repo *api.Repository) *api.CombinedStatus {
 	status := api.CombinedStatus{
 		SHA:        commitID,
-		TotalCount: len(statuses),
+		TotalCount: len(allStatuses),
 		Repository: repo,
 		CommitURL:  repo.URL + "/commits/" + url.PathEscape(commitID),
 		URL:        repo.URL + "/commits/" + url.PathEscape(commitID) + "/status",
 	}
 
-	combinedStatus := git_model.CalcCommitStatus(statuses)
+	combinedStatus := git_model.CalcCommitStatus(allStatuses)
 	if combinedStatus != nil {
-		status.Statuses = ToCommitStatuses(ctx, statuses)
+		status.Statuses = ToCommitStatuses(ctx, pageStatuses)
 		status.State = combinedStatus.State
 	} else {
 		status.State = commitstatus.CommitStatusPending

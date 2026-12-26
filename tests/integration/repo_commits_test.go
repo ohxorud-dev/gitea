@@ -239,6 +239,15 @@ func TestRepoCommitsWithStatus(t *testing.T) {
 		assert.NotEmpty(t, statuses)
 		assert.NotEmpty(t, status.Statuses)
 	})
+	t.Run("StateOfAllPages", func(t *testing.T) {
+		_ = db.TruncateBeans(t.Context(), &git_model.CommitStatus{})
+		doAPICreateCommitStatusTest(ctx, "master", commitstatus.CommitStatusFailure, "ci-1")(t)
+		doAPICreateCommitStatusTest(ctx, "master", commitstatus.CommitStatusSuccess, "ci-2")(t)
+		_, status := requestCommitStatuses(t, "/api/v1/repos/user2/repo1/commits/master/statuses", "/api/v1/repos/user2/repo1/commits/master/status?limit=1")
+		assert.Equal(t, commitstatus.CommitStatusFailure, status.State)
+		assert.Equal(t, 2, status.TotalCount)
+		assert.Len(t, status.Statuses, 1)
+	})
 	t.Run("TokenScopes", func(t *testing.T) {
 		commitIDs := map[string]string{"repo1": "65f1bf27bc3bf70f64657658635e66094edbcb4d", "repo2": "1032bbf17fbc0d9c95bb5418dabe8f8c99278700"}
 		for _, test := range []struct {

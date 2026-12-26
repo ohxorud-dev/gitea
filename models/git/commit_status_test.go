@@ -44,6 +44,14 @@ func TestGetCommitStatuses(t *testing.T) {
 		assert.Equal(t, commitstatus.CommitStatusError, statuses[0].State)
 		assert.Equal(t, "https://try.gitea.io/api/v1/repos/user2/repo1/statuses/1234123412341234123412341234123412341234", statuses[0].APIURL(t.Context()))
 
+		statuses, err = db.Find[git_model.CommitStatus](t.Context(), &git_model.CommitStatusOptions{
+			RepoID: repo1.ID,
+			SHA:    sha1,
+			State:  "skipped",
+		})
+		assert.NoError(t, err)
+		assert.Empty(t, statuses)
+
 		statuses, maxResults, err = db.FindAndCount[git_model.CommitStatus](t.Context(), &git_model.CommitStatusOptions{
 			ListOptions: db.ListOptions{Page: 2, PageSize: 50},
 			RepoID:      repo1.ID,
@@ -52,9 +60,27 @@ func TestGetCommitStatuses(t *testing.T) {
 		assert.NoError(t, err)
 		assert.Equal(t, 5, int(maxResults))
 		assert.Empty(t, statuses)
+
+		for sortType, expected := range map[string][]int64{
+			"leastindex":   {1, 2, 3, 4, 5},
+			"highestindex": {5, 4, 3, 2, 1},
+		} {
+			statuses, err = db.Find[git_model.CommitStatus](t.Context(), &git_model.CommitStatusOptions{
+				ListOptions: db.ListOptionsAll,
+				RepoID:      repo1.ID,
+				SHA:         sha1,
+				SortType:    sortType,
+			})
+			assert.NoError(t, err)
+			indexes = nil
+			for _, status := range statuses {
+				indexes = append(indexes, status.Index)
+			}
+			assert.Equal(t, expected, indexes, sortType)
+		}
 	})
 
-	t.Run("GetCountLatestCommitStatus", func(t *testing.T) {
+	t.Run("GetLatestCommitStatus", func(t *testing.T) {
 		commitStatuses, err := git_model.GetLatestCommitStatus(t.Context(), repo1.ID, sha1, db.ListOptions{
 			Page:     1,
 			PageSize: 2,
@@ -65,10 +91,6 @@ func TestGetCommitStatuses(t *testing.T) {
 		assert.Equal(t, "ci/awesomeness", commitStatuses[0].Context)
 		assert.Equal(t, commitstatus.CommitStatusError, commitStatuses[1].State)
 		assert.Equal(t, "deploy/awesomeness", commitStatuses[1].Context)
-
-		count, err := git_model.CountLatestCommitStatus(t.Context(), repo1.ID, sha1)
-		assert.NoError(t, err)
-		assert.EqualValues(t, 3, count)
 	})
 
 	t.Run("GetLatestCommitStatusForRepoCommitIDs", func(t *testing.T) {

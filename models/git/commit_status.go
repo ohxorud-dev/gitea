@@ -311,8 +311,7 @@ func (opts *CommitStatusOptions) ToConds() builder.Cond {
 		"sha":     opts.SHA,
 	}
 
-	switch opts.State {
-	case "pending", "success", "error", "failure", "warning":
+	if opts.State != "" {
 		cond = cond.And(builder.Eq{
 			"state": opts.State,
 		})
@@ -330,9 +329,9 @@ func (opts *CommitStatusOptions) ToOrders() string {
 	case "leastupdate":
 		return "updated_unix ASC, `index` ASC"
 	case "leastindex":
-		return "`index` DESC"
-	case "highestindex":
 		return "`index` ASC"
+	case "highestindex":
+		return "`index` DESC"
 	default:
 		return "created_unix DESC, `index` DESC" // timestamps have 1s resolution, `index` keeps paging stable
 	}
@@ -368,13 +367,6 @@ func GetLatestCommitStatus(ctx context.Context, repoID int64, sha string, listOp
 	}
 	err := makeRepoCommitQuery(ctx, repoID, sha).And(builder.In("`index`", indices)).Find(&statuses)
 	return statuses, err
-}
-
-func CountLatestCommitStatus(ctx context.Context, repoID int64, sha string) (int64, error) {
-	return makeRepoCommitQuery(ctx, repoID, sha).
-		Select("count(context_hash)").
-		GroupBy("context_hash").
-		Count()
 }
 
 // GetLatestCommitStatusForPairs returns all statuses with a unique context for a given list of repo-sha pairs

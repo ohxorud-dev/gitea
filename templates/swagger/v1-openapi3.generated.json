@@ -22513,10 +22513,12 @@
             "schema": {
               "enum": [
                 "pending",
+                "running",
                 "success",
                 "error",
                 "failure",
-                "warning"
+                "warning",
+                "skipped"
               ],
               "type": "string"
             }
@@ -33689,10 +33691,12 @@
             "schema": {
               "enum": [
                 "pending",
+                "running",
                 "success",
                 "error",
                 "failure",
-                "warning"
+                "warning",
+                "skipped"
               ],
               "type": "string"
             }

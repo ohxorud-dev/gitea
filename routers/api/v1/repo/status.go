@@ -108,7 +108,7 @@ func GetCommitStatuses(ctx *context.APIContext) {
 	//   in: query
 	//   description: type of state
 	//   type: string
-	//   enum: [pending, success, error, failure, warning]
+	//   enum: [pending, running, success, error, failure, warning, skipped]
 	//   required: false
 	// - name: page
 	//   in: query
@@ -160,7 +160,7 @@ func GetCommitStatusesByRef(ctx *context.APIContext) {
 	//   in: query
 	//   description: type of state
 	//   type: string
-	//   enum: [pending, success, error, failure, warning]
+	//   enum: [pending, running, success, error, failure, warning, skipped]
 	//   required: false
 	// - name: page
 	//   in: query
@@ -261,15 +261,16 @@ func GetCombinedCommitStatusByRef(ctx *context.APIContext) {
 		return
 	}
 
-	count, err := git_model.CountLatestCommitStatus(ctx, repo.ID, refCommit.Commit.ID.String())
+	allStatuses, err := git_model.GetLatestCommitStatus(ctx, repo.ID, refCommit.Commit.ID.String(), db.ListOptionsAll)
 	if err != nil {
-		ctx.APIErrorInternal(fmt.Errorf("CountLatestCommitStatus[%s, %s]: %w", repo.FullName(), refCommit.CommitID, err))
+		ctx.APIErrorInternal(fmt.Errorf("GetLatestCommitStatus[%s, %s]: %w", repo.FullName(), refCommit.CommitID, err))
 		return
 	}
+	count := int64(len(allStatuses))
 	ctx.SetLinkHeader(count, listOptions.PageSize)
 	ctx.SetTotalCountHeader(count)
 
-	combiStatus := convert.ToCombinedStatus(ctx, refCommit.Commit.ID.String(), statuses,
+	combiStatus := convert.ToCombinedStatus(ctx, refCommit.Commit.ID.String(), allStatuses, statuses,
 		convert.ToRepo(ctx, repo, ctx.Repo.Permission))
 	ctx.JSON(http.StatusOK, combiStatus)
 }
