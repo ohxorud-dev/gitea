@@ -1412,6 +1412,16 @@
         },
         "description": "SearchResults"
       },
+      "Secret": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Secret"
+            }
+          }
+        },
+        "description": "Secret"
+      },
       "SecretList": {
         "content": {
           "application/json": {
@@ -15184,6 +15194,41 @@
           "organization"
         ]
       },
+      "get": {
+        "operationId": "getOrgSecret",
+        "parameters": [
+          {
+            "description": "name of organization",
+            "in": "path",
+            "name": "org",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "name of the secret",
+            "in": "path",
+            "name": "secretname",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Secret"
+          },
+          "default": {
+            "$ref": "#/components/responses/error"
+          }
+        },
+        "summary": "Get an organization's secret without its value",
+        "tags": [
+          "organization"
+        ]
+      },
       "put": {
         "operationId": "updateOrgSecret",
         "parameters": [
@@ -20355,6 +20400,50 @@
           }
         },
         "summary": "Delete a secret in a repository",
+        "tags": [
+          "repository"
+        ]
+      },
+      "get": {
+        "operationId": "getRepoSecret",
+        "parameters": [
+          {
+            "description": "owner of the repository",
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "name of the repository",
+            "in": "path",
+            "name": "repo",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "name of the secret",
+            "in": "path",
+            "name": "secretname",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Secret"
+          },
+          "default": {
+            "$ref": "#/components/responses/error"
+          }
+        },
+        "summary": "Get a repository's secret without its value",
         "tags": [
           "repository"
         ]
@@ -36401,6 +36490,41 @@
         ]
       }
     },
+    "/user/actions/secrets": {
+      "get": {
+        "operationId": "userListActionsSecrets",
+        "parameters": [
+          {
+            "description": "page number of results to return (1-based)",
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "page size of results",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/SecretList"
+          },
+          "default": {
+            "$ref": "#/components/responses/error"
+          }
+        },
+        "summary": "List the authenticated user's actions secrets",
+        "tags": [
+          "user"
+        ]
+      }
+    },
     "/user/actions/secrets/{secretname}": {
       "delete": {
         "operationId": "deleteUserSecret",
@@ -36424,6 +36548,32 @@
           }
         },
         "summary": "Delete a secret in a user scope",
+        "tags": [
+          "user"
+        ]
+      },
+      "get": {
+        "operationId": "getUserSecret",
+        "parameters": [
+          {
+            "description": "name of the secret",
+            "in": "path",
+            "name": "secretname",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Secret"
+          },
+          "default": {
+            "$ref": "#/components/responses/error"
+          }
+        },
+        "summary": "Get a user-level secret without its value",
         "tags": [
           "user"
         ]

@@ -2924,6 +2924,40 @@
       }
     },
     "/orgs/{org}/actions/secrets/{secretname}": {
+      "get": {
+        "produces": [
+          "application/json"
+        ],
+        "tags": [
+          "organization"
+        ],
+        "summary": "Get an organization's secret without its value",
+        "operationId": "getOrgSecret",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "name of organization",
+            "name": "org",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "name of the secret",
+            "name": "secretname",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/responses/Secret"
+          },
+          "default": {
+            "$ref": "#/responses/error"
+          }
+        }
+      },
       "put": {
         "consumes": [
           "application/json"
@@ -7674,6 +7708,47 @@
       }
     },
     "/repos/{owner}/{repo}/actions/secrets/{secretname}": {
+      "get": {
+        "produces": [
+          "application/json"
+        ],
+        "tags": [
+          "repository"
+        ],
+        "summary": "Get a repository's secret without its value",
+        "operationId": "getRepoSecret",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "owner of the repository",
+            "name": "owner",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "name of the repository",
+            "name": "repo",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "name of the secret",
+            "name": "secretname",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/responses/Secret"
+          },
+          "default": {
+            "$ref": "#/responses/error"
+          }
+        }
+      },
       "put": {
         "consumes": [
           "application/json"
@@ -22428,7 +22503,68 @@
         }
       }
     },
+    "/user/actions/secrets": {
+      "get": {
+        "produces": [
+          "application/json"
+        ],
+        "tags": [
+          "user"
+        ],
+        "summary": "List the authenticated user's actions secrets",
+        "operationId": "userListActionsSecrets",
+        "parameters": [
+          {
+            "type": "integer",
+            "description": "page number of results to return (1-based)",
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "type": "integer",
+            "description": "page size of results",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/responses/SecretList"
+          },
+          "default": {
+            "$ref": "#/responses/error"
+          }
+        }
+      }
+    },
     "/user/actions/secrets/{secretname}": {
+      "get": {
+        "produces": [
+          "application/json"
+        ],
+        "tags": [
+          "user"
+        ],
+        "summary": "Get a user-level secret without its value",
+        "operationId": "getUserSecret",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "name of the secret",
+            "name": "secretname",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/responses/Secret"
+          },
+          "default": {
+            "$ref": "#/responses/error"
+          }
+        }
+      },
       "put": {
         "consumes": [
           "application/json"
@@ -36953,6 +37089,12 @@
       "description": "SearchResults",
       "schema": {
         "$ref": "#/definitions/SearchResults"
+      }
+    },
+    "Secret": {
+      "description": "Secret",
+      "schema": {
+        "$ref": "#/definitions/Secret"
       }
     },
     "SecretList": {

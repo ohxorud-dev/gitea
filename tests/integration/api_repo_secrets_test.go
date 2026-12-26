@@ -13,6 +13,8 @@ import (
 	"gitea.dev/models/unittest"
 	api "gitea.dev/modules/structs"
 	"gitea.dev/tests"
+
+	"github.com/stretchr/testify/assert"
 )
 
 func TestAPIRepoSecrets(t *testing.T) {
@@ -31,6 +33,9 @@ func TestAPIRepoSecrets(t *testing.T) {
 	putSecret("-", http.StatusBadRequest)
 	putSecret("secret", http.StatusCreated)
 	putSecret("secret", http.StatusNoContent)
+	resp := MakeRequest(t, NewRequest(t, "GET", secretsURL+"/secret").AddTokenAuth(token), http.StatusOK)
+	assert.Equal(t, "SECRET", DecodeJSON(t, resp, &api.Secret{}).Name)
 	MakeRequest(t, NewRequest(t, "DELETE", secretsURL+"/secret").AddTokenAuth(token), http.StatusNoContent)
 	MakeRequest(t, NewRequest(t, "DELETE", secretsURL+"/secret").AddTokenAuth(token), http.StatusNotFound)
+	MakeRequest(t, NewRequest(t, "GET", secretsURL+"/secret").AddTokenAuth(token), http.StatusNotFound)
 }

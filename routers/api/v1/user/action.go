@@ -15,6 +15,51 @@ import (
 	secret_service "gitea.dev/services/secrets"
 )
 
+// ListActionsSecrets list the authenticated user's actions secrets
+func ListActionsSecrets(ctx *context.APIContext) {
+	// swagger:operation GET /user/actions/secrets user userListActionsSecrets
+	// ---
+	// summary: List the authenticated user's actions secrets
+	// produces:
+	// - application/json
+	// parameters:
+	// - name: page
+	//   in: query
+	//   description: page number of results to return (1-based)
+	//   type: integer
+	// - name: limit
+	//   in: query
+	//   description: page size of results
+	//   type: integer
+	// responses:
+	//   "200":
+	//     "$ref": "#/responses/SecretList"
+	//   default:
+	//     "$ref": "#/responses/error"
+	shared.ListSecrets(ctx, actions_model.BelongingScopeOwner(ctx.Doer.ID))
+}
+
+// GetSecret get one secret of the user scope
+func GetSecret(ctx *context.APIContext) {
+	// swagger:operation GET /user/actions/secrets/{secretname} user getUserSecret
+	// ---
+	// summary: Get a user-level secret without its value
+	// produces:
+	// - application/json
+	// parameters:
+	// - name: secretname
+	//   in: path
+	//   description: name of the secret
+	//   type: string
+	//   required: true
+	// responses:
+	//   "200":
+	//     "$ref": "#/responses/Secret"
+	//   default:
+	//     "$ref": "#/responses/error"
+	shared.GetSecret(ctx, actions_model.BelongingScopeOwner(ctx.Doer.ID))
+}
+
 // create or update one secret of the user scope
 func CreateOrUpdateSecret(ctx *context.APIContext) {
 	// swagger:operation PUT /user/actions/secrets/{secretname} user updateUserSecret

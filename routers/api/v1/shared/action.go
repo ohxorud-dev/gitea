@@ -12,6 +12,7 @@ import (
 	actions_model "gitea.dev/models/actions"
 	"gitea.dev/models/db"
 	repo_model "gitea.dev/models/repo"
+	secret_model "gitea.dev/models/secret"
 	user_model "gitea.dev/models/user"
 	"gitea.dev/modules/container"
 	"gitea.dev/modules/git"
@@ -25,6 +26,7 @@ import (
 	actions_service "gitea.dev/services/actions"
 	"gitea.dev/services/context"
 	"gitea.dev/services/convert"
+	secret_service "gitea.dev/services/secrets"
 )
 
 // ListJobs lists jobs for api route validated ownerID and repoID
@@ -237,6 +239,35 @@ func toAPIVariable(variable *actions_model.ActionVariable) *api.ActionVariable {
 
 func getVariable(ctx *context.APIContext, scope actions_model.BelongingScope) (*actions_model.ActionVariable, error) {
 	return actions_service.GetVariable(ctx, actions_model.FindVariablesOpts{BelongingScope: scope, Name: ctx.PathParam("variablename")})
+}
+
+func toAPISecret(secret *secret_model.Secret) *api.Secret {
+	return &api.Secret{Name: secret.Name, Description: secret.Description, Created: secret.CreatedUnix.AsTime()}
+}
+
+func GetSecret(ctx *context.APIContext, scope actions_model.BelongingScope) {
+	secret, err := secret_service.GetSecretByName(ctx, scope, ctx.PathParam("secretname"))
+	if err != nil {
+		ctx.APIErrorAuto(err)
+		return
+	}
+	ctx.JSON(http.StatusOK, toAPISecret(secret))
+}
+
+func ListSecrets(ctx *context.APIContext, scope actions_model.BelongingScope) {
+	listOptions := utils.GetListOptions(ctx)
+	secrets, count, err := db.FindAndCount[secret_model.Secret](ctx, &secret_model.FindSecretsOptions{BelongingScope: scope, ListOptions: listOptions})
+	if err != nil {
+		ctx.APIErrorInternal(err)
+		return
+	}
+	apiSecrets := make([]*api.Secret, len(secrets))
+	for i, secret := range secrets {
+		apiSecrets[i] = toAPISecret(secret)
+	}
+	ctx.SetLinkHeader(count, listOptions.PageSize)
+	ctx.SetTotalCountHeader(count)
+	ctx.JSON(http.StatusOK, apiSecrets)
 }
 
 func ListVariables(ctx *context.APIContext, scope actions_model.BelongingScope) {

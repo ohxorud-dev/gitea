@@ -5,6 +5,13 @@ package swagger
 
 import api "gitea.dev/modules/structs"
 
+// Secret
+// swagger:response Secret
+type swaggerResponseSecret struct {
+	// in:body
+	Body api.Secret `json:"body"`
+}
+
 // SecretList
 // swagger:response SecretList
 type swaggerResponseSecretList struct {

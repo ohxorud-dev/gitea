@@ -7,12 +7,9 @@ import (
 	"net/http"
 
 	actions_model "gitea.dev/models/actions"
-	"gitea.dev/models/db"
-	secret_model "gitea.dev/models/secret"
 	api "gitea.dev/modules/structs"
 	"gitea.dev/modules/web"
 	"gitea.dev/routers/api/v1/shared"
-	"gitea.dev/routers/api/v1/utils"
 	"gitea.dev/services/audit"
 	"gitea.dev/services/context"
 	secret_service "gitea.dev/services/secrets"
@@ -45,29 +42,34 @@ func (Action) ListActionsSecrets(ctx *context.APIContext) {
 	//   default:
 	//     "$ref": "#/responses/error"
 
-	opts := &secret_model.FindSecretsOptions{
-		BelongingScope: actions_model.BelongingScopeOwner(ctx.Org.Organization.ID),
-		ListOptions:    utils.GetListOptions(ctx),
-	}
+	shared.ListSecrets(ctx, actions_model.BelongingScopeOwner(ctx.Org.Organization.ID))
+}
 
-	secrets, count, err := db.FindAndCount[secret_model.Secret](ctx, opts)
-	if err != nil {
-		ctx.APIErrorInternal(err)
-		return
-	}
+// GetSecret get one secret of the organization
+func (Action) GetSecret(ctx *context.APIContext) {
+	// swagger:operation GET /orgs/{org}/actions/secrets/{secretname} organization getOrgSecret
+	// ---
+	// summary: Get an organization's secret without its value
+	// produces:
+	// - application/json
+	// parameters:
+	// - name: org
+	//   in: path
+	//   description: name of organization
+	//   type: string
+	//   required: true
+	// - name: secretname
+	//   in: path
+	//   description: name of the secret
+	//   type: string
+	//   required: true
+	// responses:
+	//   "200":
+	//     "$ref": "#/responses/Secret"
+	//   default:
+	//     "$ref": "#/responses/error"
 
-	apiSecrets := make([]*api.Secret, len(secrets))
-	for k, v := range secrets {
-		apiSecrets[k] = &api.Secret{
-			Name:        v.Name,
-			Description: v.Description,
-			Created:     v.CreatedUnix.AsTime(),
-		}
-	}
-
-	ctx.SetLinkHeader(count, opts.PageSize)
-	ctx.SetTotalCountHeader(count)
-	ctx.JSON(http.StatusOK, apiSecrets)
+	shared.GetSecret(ctx, actions_model.BelongingScopeOwner(ctx.Org.Organization.ID))
 }
 
 // create or update one secret of the organization

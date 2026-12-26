@@ -9,6 +9,8 @@ import "gitea.dev/services/context"
 type ActionsAPI interface {
 	// ListActionsSecrets list secrets
 	ListActionsSecrets(*context.APIContext)
+	// GetSecret get a secret
+	GetSecret(*context.APIContext)
 	// CreateOrUpdateSecret create or update a secret
 	CreateOrUpdateSecret(*context.APIContext)
 	// DeleteSecret delete a secret

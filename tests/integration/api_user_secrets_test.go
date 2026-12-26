@@ -10,6 +10,9 @@ import (
 	auth_model "gitea.dev/models/auth"
 	api "gitea.dev/modules/structs"
 	"gitea.dev/tests"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestAPIUserSecrets(t *testing.T) {
@@ -25,7 +28,7 @@ func TestAPIUserSecrets(t *testing.T) {
 		}{
 			{
 				Name:           "",
-				ExpectedStatus: http.StatusNotFound,
+				ExpectedStatus: http.StatusMethodNotAllowed,
 			},
 			{
 				Name:           "-",
@@ -59,6 +62,22 @@ func TestAPIUserSecrets(t *testing.T) {
 			}).AddTokenAuth(token)
 			MakeRequest(t, req, c.ExpectedStatus)
 		}
+
+		listURL := "/api/v1/user/actions/secrets?limit=1"
+		resp := MakeRequest(t, NewRequest(t, "GET", listURL).AddTokenAuth(token), http.StatusOK)
+		assert.Equal(t, "2", resp.Header().Get("X-Total-Count"))
+		secrets := DecodeJSON(t, resp, []*api.Secret{})
+		require.Len(t, secrets, 1)
+		assert.Contains(t, []string{"SECRET", "_"}, secrets[0].Name)
+
+		otherToken := getUserToken(t, "user2", auth_model.AccessTokenScopeReadUser)
+		resp = MakeRequest(t, NewRequest(t, "GET", listURL).AddTokenAuth(otherToken), http.StatusOK)
+		assert.Empty(t, DecodeJSON(t, resp, []*api.Secret{}))
+
+		secretURL := "/api/v1/user/actions/secrets/secret"
+		resp = MakeRequest(t, NewRequest(t, "GET", secretURL).AddTokenAuth(token), http.StatusOK)
+		assert.Equal(t, "SECRET", DecodeJSON(t, resp, &api.Secret{}).Name)
+		MakeRequest(t, NewRequest(t, "GET", secretURL).AddTokenAuth(otherToken), http.StatusNotFound)
 	})
 
 	t.Run("Update", func(t *testing.T) {

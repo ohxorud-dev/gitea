@@ -8,7 +8,6 @@ import (
 
 	actions_model "gitea.dev/models/actions"
 	"gitea.dev/models/db"
-	secret_model "gitea.dev/models/secret"
 	api "gitea.dev/modules/structs"
 	"gitea.dev/modules/web"
 	"gitea.dev/routers/api/v1/shared"
@@ -51,31 +50,39 @@ func (Action) ListActionsSecrets(ctx *context.APIContext) {
 	//   default:
 	//     "$ref": "#/responses/error"
 
-	repo := ctx.Repo.Repository
-	listOptions := utils.GetListOptions(ctx)
+	shared.ListSecrets(ctx, actions_model.BelongingScopeRepo(ctx.Repo.Repository.ID))
+}
 
-	opts := &secret_model.FindSecretsOptions{
-		BelongingScope: actions_model.BelongingScopeRepo(repo.ID),
-		ListOptions:    listOptions,
-	}
+// GetSecret get one secret of the repository
+func (Action) GetSecret(ctx *context.APIContext) {
+	// swagger:operation GET /repos/{owner}/{repo}/actions/secrets/{secretname} repository getRepoSecret
+	// ---
+	// summary: Get a repository's secret without its value
+	// produces:
+	// - application/json
+	// parameters:
+	// - name: owner
+	//   in: path
+	//   description: owner of the repository
+	//   type: string
+	//   required: true
+	// - name: repo
+	//   in: path
+	//   description: name of the repository
+	//   type: string
+	//   required: true
+	// - name: secretname
+	//   in: path
+	//   description: name of the secret
+	//   type: string
+	//   required: true
+	// responses:
+	//   "200":
+	//     "$ref": "#/responses/Secret"
+	//   default:
+	//     "$ref": "#/responses/error"
 
-	secrets, count, err := db.FindAndCount[secret_model.Secret](ctx, opts)
-	if err != nil {
-		ctx.APIErrorInternal(err)
-		return
-	}
-
-	apiSecrets := make([]*api.Secret, len(secrets))
-	for k, v := range secrets {
-		apiSecrets[k] = &api.Secret{
-			Name:        v.Name,
-			Description: v.Description,
-			Created:     v.CreatedUnix.AsTime(),
-		}
-	}
-	ctx.SetLinkHeader(count, listOptions.PageSize)
-	ctx.SetTotalCountHeader(count)
-	ctx.JSON(http.StatusOK, apiSecrets)
+	shared.GetSecret(ctx, actions_model.BelongingScopeRepo(ctx.Repo.Repository.ID))
 }
 
 // create or update one secret of the repository

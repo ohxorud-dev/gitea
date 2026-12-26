@@ -1002,6 +1002,7 @@ func Routes() *web.Router {
 			m.Group("/secrets", func() {
 				m.Get("", act.ListActionsSecrets)
 				m.Combo("/{secretname}").
+					Get(act.GetSecret).
 					Put(bind(api.CreateOrUpdateSecretOption{}), act.CreateOrUpdateSecret).
 					Delete(act.DeleteSecret)
 			}, reqManagerCheck)
@@ -1141,7 +1142,9 @@ func Routes() *web.Router {
 			// manage user-level actions features
 			m.Group("/actions", func() {
 				m.Group("/secrets", func() {
+					m.Get("", user.ListActionsSecrets)
 					m.Combo("/{secretname}").
+						Get(user.GetSecret).
 						Put(bind(api.CreateOrUpdateSecretOption{}), user.CreateOrUpdateSecret).
 						Delete(user.DeleteSecret)
 				})

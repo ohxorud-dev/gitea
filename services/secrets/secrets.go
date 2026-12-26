@@ -48,16 +48,25 @@ func DeleteSecretByID(ctx context.Context, scope actions_model.BelongingScope, s
 	return s[0], deleteSecret(ctx, s[0])
 }
 
-func DeleteSecretByName(ctx context.Context, scope actions_model.BelongingScope, name string) (*secret_model.Secret, error) {
+func GetSecretByName(ctx context.Context, scope actions_model.BelongingScope, name string) (*secret_model.Secret, error) {
 	s, err := db.Find[secret_model.Secret](ctx, secret_model.FindSecretsOptions{BelongingScope: scope, Name: name})
 	if err != nil {
 		return nil, err
 	}
 	if len(s) != 1 {
-		return nil, secret_model.ErrSecretNotFound{}
+		return nil, secret_model.ErrSecretNotFound{Name: name}
 	}
 
-	return s[0], deleteSecret(ctx, s[0])
+	return s[0], nil
+}
+
+func DeleteSecretByName(ctx context.Context, scope actions_model.BelongingScope, name string) (*secret_model.Secret, error) {
+	s, err := GetSecretByName(ctx, scope, name)
+	if err != nil {
+		return nil, err
+	}
+
+	return s, deleteSecret(ctx, s)
 }
 
 func deleteSecret(ctx context.Context, s *secret_model.Secret) error {
