@@ -445,9 +445,21 @@ func TestAPIPullReviewRequest(t *testing.T) {
 	}, http.StatusNotFound)
 
 	// Test Remove team Review Request
+	var payloads []api.PullRequestPayload
+	provider := newMockWebhookProvider(func(r *http.Request) {
+		var payload api.PullRequestPayload
+		assert.NoError(t, json.NewDecoder(r.Body).Decode(&payload))
+		payloads = append(payloads, payload)
+	}, http.StatusOK)
+	defer provider.Close()
+	testAPICreateWebhookForRepo(t, session, repo3.OwnerName, repo3.Name, provider.URL(), "pull_request_review_request")
+
 	requestReview(http.MethodDelete, repo3, pullIssue12.Index, token, &api.PullReviewRequestOptions{
 		TeamReviewers: []string{"team1"},
 	}, http.StatusNoContent)
+	require.Len(t, payloads, 1) // team1 has one member besides the poster
+	assert.Equal(t, api.HookIssueReviewRequestRemoved, payloads[0].Action)
+	assert.Equal(t, "user4", payloads[0].RequestedReviewer.UserName)
 
 	// empty request test
 	requestReview(http.MethodPost, repo3, pullIssue12.Index, token, &api.PullReviewRequestOptions{}, http.StatusCreated)

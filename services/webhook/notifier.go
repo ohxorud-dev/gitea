@@ -97,19 +97,7 @@ func (m *webhookNotifier) ForkRepository(ctx context.Context, doer *user_model.U
 		log.Error("PrepareWebhooks [repo_id: %d]: %v", oldRepo.ID, err)
 	}
 
-	u := repo.MustOwner(ctx)
-
-	// Add to hook queue for created repo after session commit.
-	if u.IsOrganization() {
-		if err := PrepareWebhooks(ctx, EventSource{Repository: repo}, webhook_module.HookEventRepository, &api.RepositoryPayload{
-			Action:       api.HookRepoCreated,
-			Repository:   convert.ToRepo(ctx, repo, access_model.Permission{AccessMode: perm.AccessModeOwner}),
-			Organization: convert.ToUser(ctx, u, nil),
-			Sender:       convert.ToUser(ctx, doer, nil),
-		}); err != nil {
-			log.Error("PrepareWebhooks [repo_id: %d]: %v", repo.ID, err)
-		}
-	}
+	m.CreateRepository(ctx, doer, repo.MustOwner(ctx), repo)
 }
 
 func (m *webhookNotifier) CreateRepository(ctx context.Context, doer, u *user_model.User, repo *repo_model.Repository) {

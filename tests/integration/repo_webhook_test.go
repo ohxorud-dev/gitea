@@ -281,6 +281,20 @@ func Test_WebhookFork(t *testing.T) {
 
 		testAPICreateWebhookForRepo(t, session, "user2", "repo1", provider.URL(), "fork")
 
+		var repoPayloads []api.RepositoryPayload
+		userProvider := newMockWebhookProvider(func(r *http.Request) {
+			var payload api.RepositoryPayload
+			assert.NoError(t, json.NewDecoder(r.Body).Decode(&payload))
+			repoPayloads = append(repoPayloads, payload)
+		}, http.StatusOK)
+		defer userProvider.Close()
+		MakeRequest(t, NewRequestWithJSON(t, "POST", "/api/v1/user/hooks", api.CreateHookOption{
+			Type:   "gitea",
+			Config: api.CreateHookOptionConfig{"content_type": "json", "url": userProvider.URL()},
+			Events: []string{"repository"},
+			Active: true,
+		}).AddTokenAuth(getTokenForLoggedInUser(t, session, auth_model.AccessTokenScopeWriteUser)), http.StatusCreated)
+
 		// 2. trigger the webhook
 		testRepoFork(t, session, "user2", "repo1", "user1", "repo1-fork", "master")
 
@@ -291,6 +305,10 @@ func Test_WebhookFork(t *testing.T) {
 		assert.Equal(t, "user1/repo1-fork", payloads[0].Repo.FullName)
 		assert.Equal(t, "repo1", payloads[0].Forkee.Name)
 		assert.Equal(t, "user2/repo1", payloads[0].Forkee.FullName)
+
+		require.Len(t, repoPayloads, 1)
+		assert.Equal(t, api.HookRepoCreated, repoPayloads[0].Action)
+		assert.Equal(t, "user1/repo1-fork", repoPayloads[0].Repository.FullName)
 	})
 }
 

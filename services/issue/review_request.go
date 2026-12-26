@@ -226,7 +226,10 @@ func RemoveTeamReviewRequests(ctx context.Context, issue *issues_model.Issue, do
 		if err := issue.LoadPullRequest(ctx); err != nil {
 			return err
 		}
-		automergequeue.StartAutoMergeCheckByPullHead(ctx, issue.PullRequest) // team removals don't reach the notifier
+		automergequeue.StartAutoMergeCheckByPullHead(ctx, issue.PullRequest) // the notifier isn't reached if the team has no member besides the poster
+		if err := teamReviewRequestNotify(ctx, issue, doer, reviewer, false, comment); err != nil {
+			return err
+		}
 	}
 	return nil
 }
