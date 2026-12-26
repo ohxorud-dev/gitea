@@ -6,6 +6,7 @@ package actions
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"gitea.dev/actionslib/pkg/exprparser"
 	"gitea.dev/actionslib/pkg/model"
@@ -167,6 +168,9 @@ func DispatchActionWorkflow(ctx reqctx.RequestContext, doer *user_model.User, re
 	if err = processInputs(workflowDispatch, inputsWithDefaults); err != nil {
 		return 0, err
 	}
+	if err = validateDispatchInputs(workflowDispatch, inputsWithDefaults); err != nil {
+		return 0, err
+	}
 	coerceDispatchInputTypes(workflowDispatch, inputsWithDefaults)
 
 	// ctx.Req.PostForm -> WorkflowDispatchPayload.Inputs -> ActionRun.EventPayload -> runner: ghc.Event
@@ -193,6 +197,20 @@ func DispatchActionWorkflow(ctx reqctx.RequestContext, doer *user_model.User, re
 	audit.RecordAs(ctx, doer, audit_model.ActionsWorkflowDispatch, repo,
 		"workflow", workflowID, "ref", ref, "run_id", run.ID)
 	return run.ID, nil
+}
+
+func validateDispatchInputs(dispatch *model.WorkflowDispatch, inputs map[string]any) error {
+	for name, cfg := range dispatch.Inputs {
+		value, _ := inputs[name].(string)
+		if value == "" {
+			if cfg.Required && cfg.Default == "" && cfg.Type != "boolean" { // a missing boolean means false
+				return util.ErrorWrapTranslatable(util.NewInvalidArgumentErrorf("input %q is required", name), "actions.workflow.input_required", name)
+			}
+		} else if cfg.Type == "choice" && !slices.Contains(cfg.Options, value) {
+			return util.ErrorWrapTranslatable(util.NewInvalidArgumentErrorf("value %q of input %q is not one of its options", value, name), "actions.workflow.input_invalid_choice", value, name)
+		}
+	}
+	return nil
 }
 
 // coerceDispatchInputTypes types `inputs`, where boolean is the only non-string dispatch input type.

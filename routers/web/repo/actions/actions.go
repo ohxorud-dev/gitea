@@ -449,7 +449,7 @@ func loadScopedWorkflowModel(ctx *context.Context, repo *repo_model.Repository, 
 
 func prepareWorkflowDispatchTemplate(ctx *context.Context, workflowInfos []WorkflowInfo, curWorkflowID string, curWorkflowRepoID int64) {
 	repo := ctx.Repo.Repository
-	if curWorkflowID == "" || !ctx.Repo.Permission.CanWrite(unit.TypeActions) {
+	if curWorkflowID == "" || repo.IsArchived || !ctx.Repo.Permission.CanWrite(unit.TypeActions) {
 		return
 	}
 	actionsConfig := repo.MustGetUnit(ctx, unit.TypeActions).ActionsConfig()

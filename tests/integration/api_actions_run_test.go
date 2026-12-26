@@ -27,6 +27,7 @@ import (
 	"gitea.dev/modules/json"
 	api "gitea.dev/modules/structs"
 	"gitea.dev/modules/timeutil"
+	repo_service "gitea.dev/services/repository"
 	"gitea.dev/tests"
 
 	"github.com/stretchr/testify/assert"
@@ -207,6 +208,7 @@ func TestAPIActionsRerunWorkflowRun(t *testing.T) {
 	})
 
 	repo := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: 2})
+	require.NoError(t, db.Insert(t.Context(), &repo_model.RepoUnit{RepoID: repo.ID, Type: unit.TypeActions, Config: &repo_model.ActionsConfig{}}))
 	user := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: repo.OwnerID})
 	session := loginUser(t, user.Name)
 
@@ -335,6 +337,25 @@ func TestAPIActionsRerunWorkflowRun(t *testing.T) {
 			MakeRequest(t, req, testCase.status)
 		})
 	}
+
+	restart := func(apiStatus int) {
+		for _, endpoint := range []string{"rerun", "rerun-failed-jobs", "jobs/199/rerun", "approve"} {
+			req := NewRequest(t, "POST", fmt.Sprintf("/api/v1/repos/%s/actions/runs/795/%s", repo.FullName(), endpoint)).AddTokenAuth(writeToken)
+			MakeRequest(t, req, apiStatus)
+		}
+		for _, path := range []string{"runs/795/rerun", "runs/795/rerun-failed", "runs/795/jobs/199/rerun", "runs/795/approve", "approve-all-checks"} {
+			session.MakeRequest(t, NewRequest(t, "POST", fmt.Sprintf("/%s/actions/%s", repo.FullName(), path)), http.StatusNotFound)
+		}
+	}
+	require.NoError(t, repo_model.SetArchiveRepoState(t.Context(), repo, true))
+	restart(http.StatusLocked)
+	// cancelling stays possible, and the finished run offers no rerun
+	session.MakeRequest(t, NewRequest(t, "POST", "/"+repo.FullName()+"/actions/runs/795/cancel"), http.StatusOK)
+	resp := session.MakeRequest(t, NewRequestWithJSON(t, "POST", "/"+repo.FullName()+"/actions/runs/795", map[string]any{}), http.StatusOK)
+	assert.Contains(t, resp.Body.String(), `"canRerun":false`)
+
+	require.NoError(t, repo_service.UpdateRepositoryUnits(t.Context(), repo, nil, []unit.Type{unit.TypeActions}))
+	restart(http.StatusNotFound)
 }
 
 func testAPIActionsCancelWorkflowRun(t *testing.T) {

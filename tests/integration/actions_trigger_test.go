@@ -20,6 +20,7 @@ import (
 	"gitea.dev/models/perm"
 	access_model "gitea.dev/models/perm/access"
 	repo_model "gitea.dev/models/repo"
+	unit_model "gitea.dev/models/unit"
 	"gitea.dev/models/unittest"
 	user_model "gitea.dev/models/user"
 	actions_module "gitea.dev/modules/actions"
@@ -652,6 +653,25 @@ jobs:
 			req = NewRequestWithURLValues(t, "POST", fmt.Sprintf("/api/v1/repos/%s/actions/workflows/dispatch.yml/dispatches", repo.FullName()), values).
 				AddTokenAuth(token)
 			MakeRequest(t, req, http.StatusNotFound)
+
+			values.Set("ref", "main")
+			dispatch := func(repoFullName string, status int) {
+				req := NewRequestWithURLValues(t, "POST", fmt.Sprintf("/api/v1/repos/%s/actions/workflows/dispatch.yml/dispatches", repoFullName), values).
+					AddTokenAuth(token)
+				MakeRequest(t, req, status)
+			}
+			require.NoError(t, repo_model.SetArchiveRepoState(t.Context(), repo, true))
+			dispatch(repo.FullName(), http.StatusLocked)
+			session.MakeRequest(t, NewRequest(t, "POST", "/"+repo.FullName()+"/actions/run?workflow=dispatch.yml&ref=main"), http.StatusNotFound)
+			resp = session.MakeRequest(t, NewRequest(t, "GET", "/"+repo.FullName()+"/actions?workflow=dispatch.yml"), http.StatusOK)
+			assert.NotContains(t, resp.Body.String(), "runWorkflowDispatchForm")
+
+			require.NoError(t, repo_service.UpdateRepositoryUnits(t.Context(), repo, nil, []unit_model.Type{unit_model.TypeActions}))
+			dispatch(repo.FullName(), http.StatusNotFound)
+
+			emptyRepo, err := repo_service.CreateRepository(t.Context(), user2, user2, repo_service.CreateRepoOptions{Name: "workflow-dispatch-empty"})
+			require.NoError(t, err)
+			dispatch(emptyRepo.FullName(), http.StatusNotFound)
 		})
 
 		t.Run("WorkflowDispatchPublicApiRequiresWorkflowDispatchTrigger", func(t *testing.T) {

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"gitea.dev/actionslib/pkg/model"
+	"gitea.dev/modules/util"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -56,4 +57,16 @@ func TestCoerceDispatchInputTypes(t *testing.T) {
 		"yaml_truthy":  "false",
 		"version":      "1.2.3",
 	}, dispatchEventInputs(inputs))
+}
+
+func TestValidateDispatchInputs(t *testing.T) {
+	dispatch := &model.WorkflowDispatch{Inputs: map[string]model.WorkflowDispatchInput{
+		"env":  {Type: "choice", Options: []string{"a", "b"}},
+		"flag": {Type: "boolean", Required: true},
+		"name": {Required: true},
+	}}
+
+	assert.NoError(t, validateDispatchInputs(dispatch, map[string]any{"env": "", "name": "x"}))
+	assert.ErrorIs(t, validateDispatchInputs(dispatch, map[string]any{"env": "a", "name": ""}), util.ErrInvalidArgument)
+	assert.ErrorIs(t, validateDispatchInputs(dispatch, map[string]any{"env": "c", "name": "x"}), util.ErrInvalidArgument)
 }

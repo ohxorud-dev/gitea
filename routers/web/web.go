@@ -1549,9 +1549,9 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		m.Post("/disable", reqRepoAdmin, actions.DisableWorkflowFile)
 		m.Post("/enable", reqRepoAdmin, actions.EnableWorkflowFile)
 		m.Post("/{action:(pin|unpin)}", reqRepoActionsWriter, actions.PinOrUnpinWorkflow)
-		m.Post("/run", reqRepoActionsWriter, actions.Run)
+		m.Post("/run", context.RepoMustNotBeArchived(), reqRepoActionsWriter, actions.Run)
 		m.Get("/workflow-dispatch-inputs", reqRepoActionsWriter, actions.WorkflowDispatchInputs)
-		m.Post("/approve-all-checks", reqRepoActionsWriter, actions.ApproveAllChecks)
+		m.Post("/approve-all-checks", context.RepoMustNotBeArchived(), reqRepoActionsWriter, actions.ApproveAllChecks)
 
 		m.Group("/runs/{run}", func() {
 			m.Combo("").
@@ -1566,17 +1566,17 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 				m.Combo("").
 					Get(actions.View).
 					Post(web.Bind[*actions.ViewRequest](), actions.ViewPost)
-				m.Post("/rerun", reqRepoActionsWriter, actions.Rerun)
+				m.Post("/rerun", context.RepoMustNotBeArchived(), reqRepoActionsWriter, actions.Rerun)
 				m.Get("/logs", actions.Logs)
 			})
 			m.Get("/workflow", actions.ViewWorkflowFile)
 			m.Post("/cancel", reqRepoActionsWriter, actions.Cancel)
-			m.Post("/approve", reqRepoActionsWriter, actions.Approve)
+			m.Post("/approve", context.RepoMustNotBeArchived(), reqRepoActionsWriter, actions.Approve)
 			m.Post("/delete", reqRepoActionsWriter, actions.Delete)
 			m.Get("/artifacts/{artifact_name}", actions.ArtifactsDownloadView)
 			m.Delete("/artifacts/{artifact_name}", reqRepoActionsWriter, actions.ArtifactsDeleteView)
-			m.Post("/rerun", reqRepoActionsWriter, actions.Rerun)
-			m.Post("/rerun-failed", reqRepoActionsWriter, actions.RerunFailed)
+			m.Post("/rerun", context.RepoMustNotBeArchived(), reqRepoActionsWriter, actions.Rerun)
+			m.Post("/rerun-failed", context.RepoMustNotBeArchived(), reqRepoActionsWriter, actions.RerunFailed)
 		})
 		// signed-in only: previews render user-generated HTML under the instance domain, keep it from anonymous visitors and crawlers
 		m.Group("/artifacts/{artifact_id}/preview", func() {
