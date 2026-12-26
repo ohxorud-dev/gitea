@@ -26416,6 +26416,11 @@
           "type": "string",
           "x-go-name": "LogsURL"
         },
+        "name": {
+          "description": "Name is the workflow's name, or its file name if it has none",
+          "type": "string",
+          "x-go-name": "Name"
+        },
         "path": {
           "type": "string",
           "x-go-name": "Path"
@@ -26455,6 +26460,12 @@
           "format": "int64",
           "x-go-name": "RunNumber"
         },
+        "run_started_at": {
+          "description": "RunStartedAt is the start time, or the creation time until the run starts",
+          "type": "string",
+          "format": "date-time",
+          "x-go-name": "RunStartedAt"
+        },
         "started_at": {
           "type": "string",
           "format": "date-time",
@@ -26467,6 +26478,9 @@
         "trigger_actor": {
           "$ref": "#/definitions/User"
         },
+        "triggering_actor": {
+          "$ref": "#/definitions/User"
+        },
         "updated_at": {
           "type": "string",
           "format": "date-time",
@@ -26475,6 +26489,11 @@
         "url": {
           "type": "string",
           "x-go-name": "URL"
+        },
+        "workflow_id": {
+          "description": "WorkflowID is the workflow's file name, like the ID of ActionWorkflow",
+          "type": "string",
+          "x-go-name": "WorkflowID"
         }
       },
       "x-go-package": "gitea.dev/modules/structs"

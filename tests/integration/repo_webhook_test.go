@@ -1802,6 +1802,7 @@ jobs:
 	assert.Len(t, webhookData.payloads, 1)
 	assert.Equal(t, "requested", webhookData.payloads[0].Action)
 	assert.Equal(t, "queued", webhookData.payloads[0].WorkflowRun.Status)
+	assert.Equal(t, "Push", webhookData.payloads[0].WorkflowRun.Name)
 	assert.Equal(t, repo1.DefaultBranch, webhookData.payloads[0].WorkflowRun.HeadBranch)
 	assert.Equal(t, commitID, webhookData.payloads[0].WorkflowRun.HeadSha)
 	assert.Equal(t, "repo1", webhookData.payloads[0].Repo.Name)
@@ -1839,6 +1840,10 @@ jobs:
 	assert.Equal(t, commitID, webhookData.payloads[3].WorkflowRun.HeadSha)
 	assert.Equal(t, "repo1", webhookData.payloads[3].Repo.Name)
 	assert.Equal(t, "user2/repo1", webhookData.payloads[3].Repo.FullName)
+	req := NewRequest(t, "GET", "/api/v1/repos/user2/repo1/actions/workflows/push.yml/runs").AddTokenAuth(token)
+	runs := DecodeJSON(t, MakeRequest(t, req, http.StatusOK), &api.ActionWorkflowRunsResponse{})
+	require.Len(t, runs.Entries, 1)
+	assert.Equal(t, "Push", runs.Entries[0].Name)
 }
 
 func testWebhookWorkflowRunDepthLimit(t *testing.T, webhookData *workflowRunWebhook) {

@@ -77,6 +77,11 @@ func testAPIWorkflowRunsPullRequestsField(t *testing.T) {
 		}
 	}
 	require.NotNil(t, got, "inserted PR-triggered run not returned")
+	assert.Equal(t, "pr-assoc.yaml", got.Name) // a run without jobs falls back to the file name
+	assert.Equal(t, "pr-assoc.yaml", got.WorkflowID)
+	assert.Equal(t, "user2/repo1", got.HeadRepository.FullName)
+	assert.Equal(t, "user2", got.TriggeringActor.UserName)
+	assert.Equal(t, got.CreatedAt, got.RunStartedAt) // the run has not started
 	require.Len(t, got.PullRequests, 1)
 	pr := got.PullRequests[0]
 	assert.Equal(t, int64(3), pr.Number)

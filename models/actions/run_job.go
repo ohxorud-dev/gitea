@@ -310,6 +310,16 @@ func GetLatestAttemptJobsByRuns(ctx context.Context, runs []*ActionRun) (map[int
 	return result, nil
 }
 
+// GetFirstJobsByRunIDs returns the first job of each run, which is always a top-level job of the run's workflow
+func GetFirstJobsByRunIDs(ctx context.Context, runIDs []int64) (ActionJobList, error) {
+	var ids []int64
+	if err := db.GetEngine(ctx).Table("action_run_job").Select("MIN(id)").In("run_id", runIDs).GroupBy("run_id").Find(&ids); err != nil {
+		return nil, err
+	}
+	var jobs []*ActionRunJob
+	return jobs, db.GetEngine(ctx).In("id", ids).Find(&jobs)
+}
+
 // GetAllRunJobsByRepoAndRunID returns all jobs for a run across all attempts.
 func GetAllRunJobsByRepoAndRunID(ctx context.Context, repoID, runID int64) (ActionJobList, error) {
 	var jobs []*ActionRunJob

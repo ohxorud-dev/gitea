@@ -1097,9 +1097,9 @@ func (*webhookNotifier) WorkflowRunStatusUpdate(ctx context.Context, repo *repo_
 	}
 
 	run.Repo = repo
-	convertedRun, err := convert.ToActionWorkflowRun(ctx, run, nil, false)
+	convertedRun, err := convert.ToPayloadWorkflowRun(ctx, run)
 	if err != nil {
-		log.Error("ToActionWorkflowRun: %v", err)
+		log.Error("ToPayloadWorkflowRun: %v", err)
 		return
 	}
 

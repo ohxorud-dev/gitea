@@ -19,6 +19,7 @@ import (
 	"gitea.dev/modules/git"
 	"gitea.dev/modules/json"
 	"gitea.dev/modules/log"
+	"gitea.dev/modules/optional"
 	"gitea.dev/modules/setting"
 	api "gitea.dev/modules/structs"
 	"gitea.dev/modules/timeutil"
@@ -36,6 +37,7 @@ type ActionRun struct {
 	Repo              *repo_model.Repository `xorm:"-"`
 	OwnerID           int64                  `xorm:"index"`
 	WorkflowID        string                 `xorm:"index"`              // the name of workflow file
+	WorkflowName      string                 `xorm:"-"`                  // its display name, only set by convert.LoadWorkflowNames
 	Index             int64                  `xorm:"unique(repo_index)"` // a unique number for each run of a repository
 	TriggerUserID     int64                  `xorm:"index"`
 	TriggerUser       *user_model.User       `xorm:"-"`
@@ -74,6 +76,8 @@ type ActionRun struct {
 
 	Created timeutil.TimeStamp `xorm:"created"`
 	Updated timeutil.TimeStamp `xorm:"updated"`
+
+	HeadRepo optional.Option[*repo_model.Repository] `xorm:"-"` // set by convert.LoadHeadRepos, holds nil if the repository was deleted
 }
 
 func init() {

@@ -13,6 +13,7 @@ import (
 	repo_model "gitea.dev/models/repo"
 	"gitea.dev/models/unit"
 	"gitea.dev/models/unittest"
+	user_model "gitea.dev/models/user"
 	"gitea.dev/modules/git"
 	"gitea.dev/modules/git/gitcmd"
 	api "gitea.dev/modules/structs"
@@ -122,9 +123,34 @@ func TestToActionWorkflowRun_UsesTriggerEvent(t *testing.T) {
 	run.Event = "push"
 	run.TriggerEvent = "schedule"
 
-	apiRun, err := ToActionWorkflowRun(t.Context(), run, nil, false)
+	apiRun, err := ToActionWorkflowRun(t.Context(), run, nil, nil, false)
 	require.NoError(t, err)
 	assert.Equal(t, "schedule", apiRun.Event)
+	assert.Equal(t, run.Started.AsLocalTime(), apiRun.RunStartedAt)
+}
+
+func TestToActionWorkflowRun_HeadRepository(t *testing.T) {
+	require.NoError(t, unittest.PrepareTestDatabase())
+	ctx := t.Context()
+
+	require.NoError(t, repo_model.UpdateRepositoryColsNoAutoTime(ctx, &repo_model.Repository{ID: 11, IsPrivate: true}, "is_private"))
+	baseOwner := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: 12})
+	forkOwner := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: 13})
+	run := &actions_model.ActionRun{RepoID: 10, TriggerUserID: 13, Ref: "refs/pull/1/head", Event: "pull_request", IsForkPullRequest: true, Status: actions_model.StatusSuccess}
+
+	for _, doer := range []*user_model.User{baseOwner, nil} {
+		apiRun, err := ToActionWorkflowRun(ctx, run, nil, doer, true)
+		require.NoError(t, err)
+		assert.Nil(t, apiRun.HeadRepository)
+	}
+
+	apiRun, err := ToActionWorkflowRun(ctx, run, nil, forkOwner, true)
+	require.NoError(t, err)
+	assert.Equal(t, "user13/repo11", apiRun.HeadRepository.FullName)
+
+	apiRun, err = ToPayloadWorkflowRun(ctx, run)
+	require.NoError(t, err)
+	assert.Equal(t, "user13/repo11", apiRun.HeadRepository.FullName)
 }
 
 func TestToActionWorkflowJob_StepStatusAndBatchParity(t *testing.T) {

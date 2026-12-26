@@ -117,9 +117,13 @@ type ActionWorkflowRun struct {
 	ArtifactsURL       string  `json:"artifacts_url"`
 	CancelURL          string  `json:"cancel_url"`
 	RerunURL           string  `json:"rerun_url"`
-	DisplayTitle       string  `json:"display_title"`
-	Path               string  `json:"path"`
-	Event              string  `json:"event"`
+	// Name is the workflow's name, or its file name if it has none
+	Name string `json:"name"`
+	// WorkflowID is the workflow's file name, like the ID of ActionWorkflow
+	WorkflowID   string `json:"workflow_id"`
+	DisplayTitle string `json:"display_title"`
+	Path         string `json:"path"`
+	Event        string `json:"event"`
 	// RunAttempt is 1-based for runs created after ActionRunAttempt was introduced.
 	// A value of 0 is a legacy-only sentinel for runs created before attempts existed
 	// and indicates no corresponding /attempts/{n} resource is available.
@@ -135,12 +139,17 @@ type ActionWorkflowRun struct {
 	HeadRepository *Repository           `json:"head_repository,omitempty"`
 	Conclusion     string                `json:"conclusion,omitempty"`
 	PullRequests   []*PullRequestMinimal `json:"pull_requests"`
+	// TriggeringActor is GitHub's name for TriggerActor
+	TriggeringActor *User `json:"triggering_actor,omitempty"`
 	// swagger:strfmt date-time
 	CreatedAt time.Time `json:"created_at"`
 	// swagger:strfmt date-time
 	UpdatedAt time.Time `json:"updated_at"`
 	// swagger:strfmt date-time
 	StartedAt time.Time `json:"started_at"`
+	// RunStartedAt is the start time, or the creation time until the run starts
+	// swagger:strfmt date-time
+	RunStartedAt time.Time `json:"run_started_at"`
 	// swagger:strfmt date-time
 	CompletedAt time.Time `json:"completed_at"`
 }

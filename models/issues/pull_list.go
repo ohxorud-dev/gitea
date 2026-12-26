@@ -423,6 +423,19 @@ func GetPullRequestByIssueIDs(ctx context.Context, issueIDs []int64) (PullReques
 		Find(&prs)
 }
 
+// GetPullRequestsByRepoIndexes returns the pull requests with the given indexes, which are keyed by base repository
+func GetPullRequestsByRepoIndexes(ctx context.Context, indexes map[int64][]int64) (PullRequestList, error) {
+	if len(indexes) == 0 {
+		return nil, nil
+	}
+	cond := builder.NewCond()
+	for repoID, repoIndexes := range indexes {
+		cond = cond.Or(builder.Eq{"base_repo_id": repoID, "`index`": repoIndexes})
+	}
+	var prs []*PullRequest
+	return prs, db.GetEngine(ctx).Where(cond).Find(&prs)
+}
+
 type MergeQueueMerge struct {
 	MergedUnix timeutil.TimeStamp
 	QueuedUnix timeutil.TimeStamp

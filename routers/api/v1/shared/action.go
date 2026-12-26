@@ -210,6 +210,16 @@ func ListRuns(ctx *context.APIContext, ownerID, repoID int64, workflowID string)
 		return
 	}
 
+	if err := convert.LoadWorkflowNames(ctx, runs...); err != nil {
+		ctx.APIErrorInternal(err)
+		return
+	}
+
+	if err := convert.LoadHeadRepos(ctx, runs...); err != nil {
+		ctx.APIErrorInternal(err)
+		return
+	}
+
 	res.Entries = make([]*api.ActionWorkflowRun, 0, len(runs))
 	for _, run := range runs {
 		if run.Repo == nil {
@@ -218,7 +228,7 @@ func ListRuns(ctx *context.APIContext, ownerID, repoID int64, workflowID string)
 			total--
 			continue
 		}
-		convertedRun, err := convert.ToActionWorkflowRun(ctx, run, latestAttempts[run.LatestAttemptID], excludePullRequests)
+		convertedRun, err := convert.ToActionWorkflowRun(ctx, run, latestAttempts[run.LatestAttemptID], ctx.Doer, excludePullRequests)
 		if err != nil {
 			ctx.APIErrorInternal(err)
 			return

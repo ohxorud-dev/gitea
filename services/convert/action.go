@@ -21,12 +21,14 @@ import (
 	access_model "gitea.dev/models/perm/access"
 	repo_model "gitea.dev/models/repo"
 	"gitea.dev/models/unit"
+	user_model "gitea.dev/models/user"
 	"gitea.dev/modules/actions"
 	"gitea.dev/modules/actions/jobparser"
 	"gitea.dev/modules/container"
 	"gitea.dev/modules/git"
 	"gitea.dev/modules/httplib"
 	"gitea.dev/modules/log"
+	"gitea.dev/modules/optional"
 	"gitea.dev/modules/setting"
 	api "gitea.dev/modules/structs"
 	"gitea.dev/modules/util"
@@ -62,8 +64,83 @@ func ToActionTask(ctx context.Context, t *actions_model.ActionTask) (*api.Action
 	}, nil
 }
 
-func ToActionWorkflowRun(ctx context.Context, run *actions_model.ActionRun, attempt *actions_model.ActionRunAttempt, excludePullRequests bool) (_ *api.ActionWorkflowRun, err error) {
+// LoadWorkflowNames takes the names from the job payloads, so no workflow file has to be read from git
+func LoadWorkflowNames(ctx context.Context, runs ...*actions_model.ActionRun) error {
+	runIDs := container.FilterSlice(runs, func(run *actions_model.ActionRun) (int64, bool) {
+		return run.ID, run.WorkflowName == ""
+	})
+	if len(runIDs) == 0 {
+		return nil
+	}
+	jobs, err := actions_model.GetFirstJobsByRunIDs(ctx, runIDs)
+	if err != nil {
+		return err
+	}
+	payloads := make(map[int64][]byte, len(jobs))
+	for _, job := range jobs {
+		payloads[job.RunID] = job.WorkflowPayload
+	}
+	for _, run := range runs {
+		if run.WorkflowName == "" {
+			run.WorkflowName = actions.WorkflowDisplayName(run.WorkflowID, payloads[run.ID])
+		}
+	}
+	return nil
+}
+
+// LoadHeadRepos loads the head repositories of fork pull requests, all other runs use their own repository
+func LoadHeadRepos(ctx context.Context, runs ...*actions_model.ActionRun) error {
+	type pullKey struct{ repoID, index int64 }
+	forkRuns := make(map[pullKey][]*actions_model.ActionRun)
+	indexes := make(map[int64][]int64)
+	for _, run := range runs {
+		if run.HeadRepo.Has() {
+			continue
+		}
+		run.HeadRepo = optional.Some(run.Repo)
+		if index, ok := git.RefName(run.Ref).PullIndex(); ok && run.IsForkPullRequest {
+			run.HeadRepo = optional.Some[*repo_model.Repository](nil)
+			key := pullKey{run.RepoID, index}
+			forkRuns[key] = append(forkRuns[key], run)
+			indexes[run.RepoID] = append(indexes[run.RepoID], index)
+		}
+	}
+	prs, err := issues_model.GetPullRequestsByRepoIndexes(ctx, indexes)
+	if err != nil {
+		return err
+	}
+	headRepos, err := repo_model.GetRepositoriesMapByIDs(ctx, container.FilterSlice(prs, func(pr *issues_model.PullRequest) (int64, bool) {
+		return pr.HeadRepoID, true
+	}))
+	if err != nil {
+		return err
+	}
+	for _, pr := range prs {
+		for _, run := range forkRuns[pullKey{pr.BaseRepoID, pr.Index}] {
+			run.HeadRepo = optional.Some(headRepos[pr.HeadRepoID])
+		}
+	}
+	return nil
+}
+
+// ToActionWorkflowRun hides a head repository the doer cannot see
+func ToActionWorkflowRun(ctx context.Context, run *actions_model.ActionRun, attempt *actions_model.ActionRunAttempt, doer *user_model.User, excludePullRequests bool) (*api.ActionWorkflowRun, error) {
+	return toActionWorkflowRun(ctx, run, attempt, doer, excludePullRequests, false)
+}
+
+// ToPayloadWorkflowRun keeps the head repository like ToPayloadPullRequest, for webhook and Actions payloads
+func ToPayloadWorkflowRun(ctx context.Context, run *actions_model.ActionRun) (*api.ActionWorkflowRun, error) {
+	return toActionWorkflowRun(ctx, run, nil, nil, false, true)
+}
+
+func toActionWorkflowRun(ctx context.Context, run *actions_model.ActionRun, attempt *actions_model.ActionRunAttempt, doer *user_model.User, excludePullRequests, isPayload bool) (_ *api.ActionWorkflowRun, err error) {
 	if err := run.LoadAttributes(ctx); err != nil {
+		return nil, err
+	}
+	if err := LoadWorkflowNames(ctx, run); err != nil {
+		return nil, err
+	}
+	if err := LoadHeadRepos(ctx, run); err != nil {
 		return nil, err
 	}
 
@@ -77,6 +154,7 @@ func ToActionWorkflowRun(ctx context.Context, run *actions_model.ActionRun, atte
 	runAttempt := int64(0)
 	status, conclusion := ToRunActionsStatus(run, run.Status)
 	startedAt := run.Started.AsLocalTime()
+	runStartedAt := util.IfZero(run.Started, run.Created).AsLocalTime()
 	completedAt := run.Stopped.AsLocalTime()
 	actor := run.TriggerUser       // The username of the user that triggered the initial workflow run.
 	triggerUser := run.TriggerUser // The username of the user that initiated the workflow run. If the workflow run is a re-run, this value may differ from actor.
@@ -93,6 +171,7 @@ func ToActionWorkflowRun(ctx context.Context, run *actions_model.ActionRun, atte
 		runAttempt = attempt.Attempt
 		status, conclusion = ToRunActionsStatus(run, attempt.Status)
 		startedAt = attempt.Started.AsLocalTime()
+		runStartedAt = util.IfZero(attempt.Started, attempt.Created).AsLocalTime()
 		completedAt = attempt.Stopped.AsLocalTime()
 		triggerUser = attempt.TriggerUser
 		if attempt.Attempt > 1 {
@@ -108,6 +187,17 @@ func ToActionWorkflowRun(ctx context.Context, run *actions_model.ActionRun, atte
 		}
 	}
 
+	repository := ToRepo(ctx, run.Repo, access_model.Permission{AccessMode: perm.AccessModeNone})
+	var headRepository *api.Repository
+	if headRepo := run.HeadRepo.Value(); headRepo != nil {
+		if headRepo.ID == run.RepoID {
+			headRepository = repository
+		} else if headRepoPerm := doerRepoPermission(ctx, headRepo, doer); isPayload || headRepoPerm.HasAnyUnitAccessOrPublicAccess() {
+			headRepository = ToRepo(ctx, headRepo, access_model.Permission{AccessMode: perm.AccessModeNone})
+		}
+	}
+
+	apiTriggerUser := ToUser(ctx, triggerUser, nil)
 	runURL := run.APIURL(ctx)
 	return &api.ActionWorkflowRun{
 		ID:                 run.ID,
@@ -124,16 +214,21 @@ func ToActionWorkflowRun(ctx context.Context, run *actions_model.ActionRun, atte
 		CreatedAt:          run.Created.AsLocalTime(),
 		UpdatedAt:          run.Updated.AsLocalTime(),
 		StartedAt:          startedAt,
+		RunStartedAt:       runStartedAt,
 		CompletedAt:        completedAt,
 		Event:              run.TriggerEvent,
+		Name:               run.WorkflowName,
+		WorkflowID:         run.WorkflowID,
 		DisplayTitle:       run.Title,
 		HeadBranch:         git.RefName(run.Ref).BranchName(),
 		HeadSha:            run.CommitSHA,
 		Status:             status,
 		Conclusion:         conclusion,
 		Path:               fmt.Sprintf("%s@%s", run.WorkflowID, run.Ref),
-		Repository:         ToRepo(ctx, run.Repo, access_model.Permission{AccessMode: perm.AccessModeNone}),
-		TriggerActor:       ToUser(ctx, triggerUser, nil),
+		Repository:         repository,
+		HeadRepository:     headRepository,
+		TriggerActor:       apiTriggerUser,
+		TriggeringActor:    apiTriggerUser,
 		Actor:              ToUser(ctx, actor, nil),
 		PullRequests:       pullRequests,
 	}, nil
