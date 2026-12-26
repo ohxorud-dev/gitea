@@ -27,6 +27,11 @@ import (
 	"xorm.io/builder"
 )
 
+func shouldDeleteComments(u *user_model.User, purge bool) bool {
+	return purge || (setting.Service.UserDeleteWithCommentsMaxTime != 0 &&
+		u.CreatedUnix.AsTime().Add(setting.Service.UserDeleteWithCommentsMaxTime).After(time.Now()))
+}
+
 // deleteUser deletes models associated to a user.
 func deleteUser(ctx context.Context, u *user_model.User, purge bool) (err error) {
 	e := db.GetEngine(ctx)
@@ -110,8 +115,7 @@ func deleteUser(ctx context.Context, u *user_model.User, purge bool) (err error)
 		return err
 	}
 
-	if purge || (setting.Service.UserDeleteWithCommentsMaxTime != 0 &&
-		u.CreatedUnix.AsTime().Add(setting.Service.UserDeleteWithCommentsMaxTime).After(time.Now())) {
+	if shouldDeleteComments(u, purge) {
 		// Delete Comments
 		const batchSize = 50
 		for {

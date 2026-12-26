@@ -283,6 +283,12 @@ func TestAPIEditUser(t *testing.T) {
 	MakeRequest(t, req, http.StatusOK)
 	user2 = unittest.AssertExistsAndLoadBean(t, &user_model.User{LoginName: "user2"})
 	assert.True(t, user2.IsRestricted)
+
+	for _, visibility := range []api.VisibilityString{api.VisibilityStringPrivate, api.VisibilityStringPublic} {
+		req = NewRequestWithJSON(t, "PATCH", urlStr, api.EditUserOption{Visibility: visibility}).AddTokenAuth(token)
+		MakeRequest(t, req, http.StatusOK)
+		requireIssueIndexedPublic(t, 1, "issue1", visibility == api.VisibilityStringPublic)
+	}
 }
 
 func TestAPICreateRepoForUser(t *testing.T) {

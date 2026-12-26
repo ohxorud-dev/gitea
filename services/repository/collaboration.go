@@ -15,6 +15,7 @@ import (
 	access_model "gitea.dev/models/perm/access"
 	repo_model "gitea.dev/models/repo"
 	user_model "gitea.dev/models/user"
+	issue_indexer "gitea.dev/modules/indexer/issues"
 	"gitea.dev/modules/setting"
 	"gitea.dev/services/audit"
 	"gitea.dev/services/mailer"
@@ -120,7 +121,10 @@ func addOrUpdateCollaborator(ctx context.Context, repo *repo_model.Repository, u
 
 // DeleteCollaboration removes collaboration relation between the user and repository.
 func DeleteCollaboration(ctx context.Context, repo *repo_model.Repository, collaborator *user_model.User) error {
-	return deleteCollaboration(ctx, repo, collaborator, &repo_model.Collaboration{RepoID: repo.ID, UserID: collaborator.ID})
+	cond := (&issues_model.AssignedIssuesOptions{AssigneeID: collaborator.ID}).ToConds().And(builder.Eq{"issue.repo_id": repo.ID})
+	return issue_indexer.UpdateIssueIndexerAfter(ctx, cond, func() error {
+		return deleteCollaboration(ctx, repo, collaborator, &repo_model.Collaboration{RepoID: repo.ID, UserID: collaborator.ID})
+	})
 }
 
 func deleteCollaborationByMode(ctx context.Context, repo *repo_model.Repository, collaborator *user_model.User, mode perm.AccessMode) error {

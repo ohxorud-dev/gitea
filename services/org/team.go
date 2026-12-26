@@ -18,6 +18,7 @@ import (
 	repo_model "gitea.dev/models/repo"
 	user_model "gitea.dev/models/user"
 	"gitea.dev/modules/graceful"
+	issue_indexer "gitea.dev/modules/indexer/issues"
 	"gitea.dev/modules/log"
 	"gitea.dev/modules/setting"
 	"gitea.dev/modules/util"
@@ -359,15 +360,18 @@ func removeInvalidOrgUser(ctx context.Context, orgID int64, user *user_model.Use
 			return err
 		}
 
-		return RemoveOrgUser(ctx, org, user)
+		return removeOrgUser(ctx, org, user)
 	}
 	return nil
 }
 
 // RemoveTeamMember removes member from given team of given organization.
 func RemoveTeamMember(ctx context.Context, team *organization.Team, user *user_model.User) error {
-	if err := db.WithTx(ctx, func(ctx context.Context) error {
-		return removeTeamMember(ctx, team, user)
+	assignedIssues := &issues_model.AssignedIssuesOptions{AssigneeID: user.ID, RepoOwnerID: team.OrgID}
+	if err := issue_indexer.UpdateIssueIndexerAfter(ctx, assignedIssues.ToConds(), func() error {
+		return db.WithTx(ctx, func(ctx context.Context) error {
+			return removeTeamMember(ctx, team, user)
+		})
 	}); err != nil {
 		return err
 	}

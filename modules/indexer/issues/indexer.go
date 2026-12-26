@@ -27,6 +27,8 @@ import (
 	"gitea.dev/modules/queue"
 	"gitea.dev/modules/setting"
 	"gitea.dev/modules/util"
+
+	"xorm.io/builder"
 )
 
 // IndexerMetadata is used to send data to the queue, so it contains only the ids.
@@ -246,9 +248,28 @@ func UpdateIssueIndexer(ctx context.Context, issueID int64) {
 	}
 }
 
-// DeleteRepoIssueIndexer deletes repo's all issues indexes
-func DeleteRepoIssueIndexer(ctx context.Context, repoID int64) {
-	if err := deleteRepoIssueIndexer(ctx, repoID); err != nil {
+// UpdateIssueIndexerAfter runs a change and then updates the issues which matched the condition before it.
+// The change must commit its transaction, otherwise the indexer could read the old data.
+func UpdateIssueIndexerAfter(ctx context.Context, issueCond builder.Cond, change func() error) error {
+	issueIDs, err := db_model.FindIDs(ctx, "issue", "issue.id", issueCond)
+	if err != nil {
+		return err
+	}
+	if err := change(); err != nil {
+		return err
+	}
+	for _, issueID := range issueIDs {
+		UpdateIssueIndexer(ctx, issueID)
+	}
+	return nil
+}
+
+// DeleteRepoIssueIndexer deletes the issues of a deleted repository from the issue indexer
+func DeleteRepoIssueIndexer(ctx context.Context, repoID int64, issueIDs []int64) {
+	if len(issueIDs) == 0 {
+		return
+	}
+	if err := pushIssueIndexerQueue(ctx, &IndexerMetadata{IDs: issueIDs, IsDelete: true}); err != nil {
 		log.Error("Unable to push deleted repo %d to issue indexer: %v", repoID, err)
 	}
 }

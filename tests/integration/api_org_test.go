@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -21,6 +22,7 @@ import (
 	unit_model "gitea.dev/models/unit"
 	"gitea.dev/models/unittest"
 	user_model "gitea.dev/models/user"
+	issue_indexer "gitea.dev/modules/indexer/issues"
 	"gitea.dev/modules/setting"
 	api "gitea.dev/modules/structs"
 	"gitea.dev/modules/test"
@@ -238,6 +240,14 @@ func testAPIOrgCreateRename(t *testing.T) {
 	})
 }
 
+func requireIssueIndexedPublic(t *testing.T, issueID int64, keyword string, expected bool) {
+	t.Helper()
+	require.Eventually(t, func() bool {
+		ids, _, err := issue_indexer.SearchIssues(t.Context(), &issue_indexer.SearchOptions{Keyword: keyword, AllPublic: true, RepoIDs: []int64{0}})
+		return err == nil && slices.Contains(ids, issueID) == expected
+	}, 10*time.Second, 10*time.Millisecond)
+}
+
 func testAPIOrgGeneral(t *testing.T) {
 	user1Session := loginUser(t, "user1")
 	user1Token := getTokenForLoggedInUser(t, user1Session, auth_model.AccessTokenScopeWriteOrganization)
@@ -319,6 +329,14 @@ func testAPIOrgGeneral(t *testing.T) {
 		assert.Equal(t, *org3Edit.FullName, apiOrg.FullName)
 		assert.Equal(t, *org3Edit.Visibility, apiOrg.Visibility)
 		assert.Empty(t, apiOrg.Email)
+
+		for _, visibility := range []api.VisibilityString{api.VisibilityStringPublic, api.VisibilityStringPrivate} {
+			req = NewRequestWithJSON(t, "PATCH", "/api/v1/orgs/org3", &api.EditOrgOption{Visibility: &visibility}).AddTokenAuth(user1Token)
+			MakeRequest(t, req, http.StatusOK)
+			requireIssueIndexedPublic(t, 16, "normal", visibility == api.VisibilityStringPublic)
+		}
+		unittest.AssertNotExistsBean(t, &repo_model.Star{RepoID: 32})
+		unittest.AssertNotExistsBean(t, &repo_model.Watch{RepoID: 32})
 	})
 
 	t.Run("OrgEditInvalidVisibility", func(t *testing.T) {

@@ -9,8 +9,12 @@ import (
 
 	audit_model "gitea.dev/models/audit"
 	auth_model "gitea.dev/models/auth"
+	"gitea.dev/models/db"
+	"gitea.dev/models/organization"
+	repo_model "gitea.dev/models/repo"
 	user_model "gitea.dev/models/user"
 	password_module "gitea.dev/modules/auth/password"
+	issue_indexer "gitea.dev/modules/indexer/issues"
 	"gitea.dev/modules/log"
 	"gitea.dev/modules/optional"
 	"gitea.dev/modules/setting"
@@ -18,6 +22,7 @@ import (
 	"gitea.dev/modules/system"
 	"gitea.dev/modules/util"
 	"gitea.dev/services/audit"
+	org_service "gitea.dev/services/org"
 )
 
 type UpdateOptionField[T any] struct {
@@ -153,9 +158,15 @@ func UpdateUser(ctx context.Context, u *user_model.User, opts *UpdateOptions) er
 		if !u.IsOrganization() && !setting.Service.AllowedUserVisibilityModesSlice.IsAllowedVisibility(opts.Visibility.Value()) {
 			return fmt.Errorf("visibility mode not allowed: %s", opts.Visibility.Value().String())
 		}
-		u.Visibility = opts.Visibility.Value()
+		if u.IsOrganization() {
+			if err := org_service.ChangeOrganizationVisibility(ctx, organization.OrgFromUser(u), opts.Visibility.Value()); err != nil {
+				return err
+			}
+		} else {
+			u.Visibility = opts.Visibility.Value()
 
-		cols = append(cols, "visibility")
+			cols = append(cols, "visibility")
+		}
 	}
 	if opts.KeepActivityPrivate.Has() {
 		if forced := setting.Service.ForceUserActivityVisibility; forced != "" && opts.KeepActivityPrivate.Value() != (forced == "private") {
@@ -210,7 +221,16 @@ func UpdateUser(ctx context.Context, u *user_model.User, opts *UpdateOptions) er
 	if u.IsRestricted != oldIsRestricted {
 		audit.Record(ctx, audit_model.UserRestricted, u, "restricted", u.IsRestricted)
 	}
-	if u.Visibility != oldVisibility {
+	if u.Visibility != oldVisibility && !u.IsOrganization() {
+		repos, _, err := repo_model.GetUserRepositories(ctx, repo_model.SearchRepoOptions{
+			OwnerID: u.ID, Private: true, ListOptions: db.ListOptionsAll,
+		})
+		if err != nil {
+			return err
+		}
+		for _, repo := range repos {
+			issue_indexer.UpdateRepoIndexer(ctx, repo.ID)
+		}
 		audit.Record(ctx, audit_model.UserVisibility, u, "old_visibility", oldVisibility.String(), "new_visibility", u.Visibility.String())
 	}
 	if u.Type != oldType {

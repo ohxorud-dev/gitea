@@ -11,7 +11,10 @@ import (
 	"gitea.dev/models/db"
 	issues_model "gitea.dev/models/issues"
 	user_model "gitea.dev/models/user"
+	issue_indexer "gitea.dev/modules/indexer/issues"
 	notify_service "gitea.dev/services/notify"
+
+	"xorm.io/builder"
 )
 
 func changeMilestoneAssign(ctx context.Context, doer *user_model.User, issue *issues_model.Issue, oldMilestoneID int64) error {
@@ -77,4 +80,12 @@ func ChangeMilestoneAssign(ctx context.Context, issue *issues_model.Issue, doer 
 
 	notify_service.IssueChangeMilestone(ctx, doer, issue, oldMilestoneID)
 	return nil
+}
+
+// DeleteMilestone deletes a repository milestone and updates the search entries of its issues.
+func DeleteMilestone(ctx context.Context, repoID, milestoneID int64) error {
+	cond := builder.In("issue.milestone_id", builder.Select("id").From("milestone").Where(builder.Eq{"id": milestoneID, "repo_id": repoID}))
+	return issue_indexer.UpdateIssueIndexerAfter(ctx, cond, func() error {
+		return issues_model.DeleteMilestoneByRepoID(ctx, repoID, milestoneID)
+	})
 }

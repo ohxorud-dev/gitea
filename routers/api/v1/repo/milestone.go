@@ -17,6 +17,7 @@ import (
 	"gitea.dev/routers/common"
 	"gitea.dev/services/context"
 	"gitea.dev/services/convert"
+	issue_service "gitea.dev/services/issue"
 )
 
 // ListMilestones list milestones for a repository
@@ -266,7 +267,7 @@ func DeleteMilestone(ctx *context.APIContext) {
 		return
 	}
 
-	if err := issues_model.DeleteMilestoneByRepoID(ctx, ctx.Repo.Repository.ID, m.ID); err != nil {
+	if err := issue_service.DeleteMilestone(ctx, ctx.Repo.Repository.ID, m.ID); err != nil {
 		ctx.APIErrorInternal(err)
 		return
 	}

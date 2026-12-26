@@ -28,8 +28,11 @@ import (
 	actions_module "gitea.dev/modules/actions"
 	"gitea.dev/modules/git"
 	"gitea.dev/modules/graceful"
+	code_indexer "gitea.dev/modules/indexer/code"
+	issue_indexer "gitea.dev/modules/indexer/issues"
 	"gitea.dev/modules/lfs"
 	"gitea.dev/modules/log"
+	"gitea.dev/modules/setting"
 	"gitea.dev/modules/storage"
 	actions_service "gitea.dev/services/actions"
 	asymkey_service "gitea.dev/services/asymkey"
@@ -216,6 +219,11 @@ func DeleteRepositoryDirectly(ctx context.Context, repoID int64, ignoreOrgTeams 
 		return err
 	}
 
+	issueIDs, err := issues_model.GetIssueIDsByRepoID(ctx, repoID)
+	if err != nil {
+		return err
+	}
+
 	// Delete Issues and related objects
 	var attachmentPaths []string
 	if attachmentPaths, err = issue_service.DeleteIssuesByRepoID(ctx, repoID); err != nil {
@@ -305,6 +313,11 @@ func DeleteRepositoryDirectly(ctx context.Context, repoID int64, ignoreOrgTeams 
 	}
 
 	committer.Close()
+
+	issue_indexer.DeleteRepoIssueIndexer(ctx, repoID, issueIDs)
+	if setting.Indexer.RepoIndexerEnabled {
+		code_indexer.UpdateRepoIndexer(repo) // the indexer removes repositories that no longer exist
+	}
 
 	if needRewriteKeysFile {
 		if err := asymkey_service.RewriteAllPublicKeys(ctx); err != nil {

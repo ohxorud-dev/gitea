@@ -10,13 +10,18 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	asymkey_model "gitea.dev/models/asymkey"
 	audit_model "gitea.dev/models/audit"
 	auth_model "gitea.dev/models/auth"
 	"gitea.dev/models/db"
+	repo_model "gitea.dev/models/repo"
 	"gitea.dev/models/unittest"
 	user_model "gitea.dev/models/user"
+	code_indexer "gitea.dev/modules/indexer/code"
+	issue_indexer "gitea.dev/modules/indexer/issues"
+	"gitea.dev/modules/queue"
 	"gitea.dev/modules/setting"
 	api "gitea.dev/modules/structs"
 	"gitea.dev/modules/test"
@@ -128,6 +133,24 @@ func TestAdminDeleteUser(t *testing.T) {
 
 	session := loginUser(t, "user1")
 
+	MakeRequest(t, NewRequestWithJSON(t, "POST", "/api/v1/repos/user12/repo10/issues/1/comments", &api.CreateIssueCommentOption{Body: "purgedcomment"}).
+		AddTokenAuth(getUserToken(t, "user2", auth_model.AccessTokenScopeWriteIssue)), http.StatusCreated)
+	issue_indexer.UpdateRepoIndexer(t.Context(), 1)
+	code_indexer.UpdateRepoIndexer(unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: 1}))
+	assertIndexed := func(expected int64) {
+		t.Helper()
+		require.NoError(t, queue.GetManager().FlushAll(t.Context(), 10*time.Second))
+		for _, opts := range []issue_indexer.SearchOptions{{Keyword: "first", RepoIDs: []int64{1}}, {Keyword: "purgedcomment"}} {
+			total, err := issue_indexer.CountIssues(t.Context(), &opts)
+			require.NoError(t, err)
+			assert.Equal(t, expected, total, opts.Keyword)
+		}
+		total, _, _, err := code_indexer.PerformSearch(t.Context(), &code_indexer.SearchOptions{RepoIDs: []int64{1}, Terms: []string{"Description"}, Paginator: &db.ListOptions{Page: 1, PageSize: 1}})
+		require.NoError(t, err)
+		assert.Equal(t, expected, total, "code")
+	}
+	assertIndexed(1)
+
 	usersToDelete := []struct {
 		userID int64
 		purge  bool
@@ -158,6 +181,7 @@ func TestAdminDeleteUser(t *testing.T) {
 			unittest.CheckConsistencyFor(t, &user_model.User{})
 		})
 	}
+	assertIndexed(0)
 }
 
 func TestAdminImpersonatedUser(t *testing.T) {

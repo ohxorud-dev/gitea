@@ -147,22 +147,6 @@ func updateIssueIndexer(ctx context.Context, issueID int64) error {
 	return pushIssueIndexerQueue(ctx, &IndexerMetadata{ID: issueID})
 }
 
-func deleteRepoIssueIndexer(ctx context.Context, repoID int64) error {
-	var ids []int64
-	ids, err := issue_model.GetIssueIDsByRepoID(ctx, repoID)
-	if err != nil {
-		return fmt.Errorf("issue_model.GetIssueIDsByRepoID: %w", err)
-	}
-
-	if len(ids) == 0 {
-		return nil
-	}
-	return pushIssueIndexerQueue(ctx, &IndexerMetadata{
-		IDs:      ids,
-		IsDelete: true,
-	})
-}
-
 type keepRetryKey struct{}
 
 // contextWithKeepRetry returns a context with a key indicating that the indexer should keep retrying.

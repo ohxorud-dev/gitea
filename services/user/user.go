@@ -12,12 +12,14 @@ import (
 
 	audit_model "gitea.dev/models/audit"
 	"gitea.dev/models/db"
+	issues_model "gitea.dev/models/issues"
 	"gitea.dev/models/organization"
 	packages_model "gitea.dev/models/packages"
 	repo_model "gitea.dev/models/repo"
 	system_model "gitea.dev/models/system"
 	user_model "gitea.dev/models/user"
 	"gitea.dev/modules/git/gitrepo"
+	issue_indexer "gitea.dev/modules/indexer/issues"
 	"gitea.dev/modules/log"
 	"gitea.dev/modules/setting"
 	"gitea.dev/modules/storage"
@@ -31,6 +33,8 @@ import (
 	container_service "gitea.dev/services/packages/container"
 	repo_service "gitea.dev/services/repository"
 	websocket_service "gitea.dev/services/websocket"
+
+	"xorm.io/builder"
 )
 
 // RenameUser renames a user
@@ -226,43 +230,50 @@ func DeleteUser(ctx context.Context, u *user_model.User, purge bool) error {
 		}
 	}
 
-	if err := db.WithTx(ctx, func(ctx context.Context) error {
-		// Note: A user owns any repository or belongs to any organization
-		//	cannot perform delete operation. This causes a race with the purge above
-		//  however consistency requires that we ensure that this is the case
+	changedIssues := (&issues_model.AssignedIssuesOptions{AssigneeID: u.ID}).ToConds()
+	if shouldDeleteComments(u, purge) {
+		commentedIssueIDs := builder.Select("issue_id").From("comment").Where(builder.Eq{"type": issues_model.CommentTypeComment, "poster_id": u.ID})
+		changedIssues = changedIssues.Or(builder.In("issue.id", commentedIssueIDs))
+	}
+	if err := issue_indexer.UpdateIssueIndexerAfter(ctx, changedIssues, func() error {
+		return db.WithTx(ctx, func(ctx context.Context) error {
+			// Note: A user owns any repository or belongs to any organization
+			//	cannot perform delete operation. This causes a race with the purge above
+			//  however consistency requires that we ensure that this is the case
 
-		// Check ownership of repository.
-		count, err := repo_model.CountRepositories(ctx, repo_model.CountRepositoryOptions{OwnerID: u.ID})
-		if err != nil {
-			return fmt.Errorf("GetRepositoryCount: %w", err)
-		} else if count > 0 {
-			return repo_model.ErrUserOwnRepos{UID: u.ID}
-		}
+			// Check ownership of repository.
+			count, err := repo_model.CountRepositories(ctx, repo_model.CountRepositoryOptions{OwnerID: u.ID})
+			if err != nil {
+				return fmt.Errorf("GetRepositoryCount: %w", err)
+			} else if count > 0 {
+				return repo_model.ErrUserOwnRepos{UID: u.ID}
+			}
 
-		// Check membership of organization.
-		count, err = organization.GetOrganizationCount(ctx, u)
-		if err != nil {
-			return fmt.Errorf("GetOrganizationCount: %w", err)
-		} else if count > 0 {
-			return organization.ErrUserHasOrgs{UID: u.ID}
-		}
+			// Check membership of organization.
+			count, err = organization.GetOrganizationCount(ctx, u)
+			if err != nil {
+				return fmt.Errorf("GetOrganizationCount: %w", err)
+			} else if count > 0 {
+				return organization.ErrUserHasOrgs{UID: u.ID}
+			}
 
-		// Check ownership of packages.
-		if ownsPackages, err := packages_model.HasOwnerPackages(ctx, u.ID); err != nil {
-			return fmt.Errorf("HasOwnerPackages: %w", err)
-		} else if ownsPackages {
-			return packages_model.ErrUserOwnPackages{UID: u.ID}
-		}
+			// Check ownership of packages.
+			if ownsPackages, err := packages_model.HasOwnerPackages(ctx, u.ID); err != nil {
+				return fmt.Errorf("HasOwnerPackages: %w", err)
+			} else if ownsPackages {
+				return packages_model.ErrUserOwnPackages{UID: u.ID}
+			}
 
-		if err := deleteUser(ctx, u, purge); err != nil {
-			return fmt.Errorf("DeleteUser: %w", err)
-		}
+			if err := deleteUser(ctx, u, purge); err != nil {
+				return fmt.Errorf("DeleteUser: %w", err)
+			}
 
-		// Finally delete any unlinked attachments, this will also delete the attached files
-		if err := deleteUserUnlinkedAttachments(ctx, u); err != nil {
-			return fmt.Errorf("deleteUserUnlinkedAttachments: %w", err)
-		}
-		return nil
+			// Finally delete any unlinked attachments, this will also delete the attached files
+			if err := deleteUserUnlinkedAttachments(ctx, u); err != nil {
+				return fmt.Errorf("deleteUserUnlinkedAttachments: %w", err)
+			}
+			return nil
+		})
 	}); err != nil {
 		return err
 	}

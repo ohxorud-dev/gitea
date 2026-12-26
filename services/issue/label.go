@@ -11,7 +11,10 @@ import (
 	issues_model "gitea.dev/models/issues"
 	access_model "gitea.dev/models/perm/access"
 	user_model "gitea.dev/models/user"
+	issue_indexer "gitea.dev/modules/indexer/issues"
 	notify_service "gitea.dev/services/notify"
+
+	"xorm.io/builder"
 )
 
 // ClearLabels clears all of an issue's labels
@@ -133,4 +136,23 @@ func notifyLabelChanges(ctx context.Context, doer *user_model.User, issue *issue
 	if len(added) > 0 || len(removed) > 0 {
 		notify_service.IssueChangeLabels(ctx, doer, issue, added, removed)
 	}
+}
+
+func issuesWithLabelCond(labelCond builder.Cond) builder.Cond {
+	labelIDs := builder.Select("id").From("label").Where(labelCond)
+	return builder.In("issue.id", builder.Select("issue_id").From("issue_label").Where(builder.In("label_id", labelIDs)))
+}
+
+// DeleteRepoLabel deletes a repository label and updates the search entries of its issues.
+func DeleteRepoLabel(ctx context.Context, repoID, labelID int64) error {
+	return issue_indexer.UpdateIssueIndexerAfter(ctx, issuesWithLabelCond(builder.Eq{"id": labelID, "repo_id": repoID}), func() error {
+		return issues_model.DeleteRepoLabel(ctx, repoID, labelID)
+	})
+}
+
+// DeleteOrgLabel deletes an organization label and updates the search entries of its issues.
+func DeleteOrgLabel(ctx context.Context, orgID, labelID int64) error {
+	return issue_indexer.UpdateIssueIndexerAfter(ctx, issuesWithLabelCond(builder.Eq{"id": labelID, "org_id": orgID}), func() error {
+		return issues_model.DeleteOrgLabel(ctx, orgID, labelID)
+	})
 }

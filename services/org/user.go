@@ -10,15 +10,24 @@ import (
 
 	audit_model "gitea.dev/models/audit"
 	"gitea.dev/models/db"
+	issues_model "gitea.dev/models/issues"
 	"gitea.dev/models/organization"
 	access_model "gitea.dev/models/perm/access"
 	repo_model "gitea.dev/models/repo"
 	user_model "gitea.dev/models/user"
+	issue_indexer "gitea.dev/modules/indexer/issues"
 	"gitea.dev/services/audit"
 )
 
 // RemoveOrgUser removes user from given organization.
 func RemoveOrgUser(ctx context.Context, org *organization.Organization, user *user_model.User) error {
+	assignedIssues := &issues_model.AssignedIssuesOptions{AssigneeID: user.ID, RepoOwnerID: org.ID}
+	return issue_indexer.UpdateIssueIndexerAfter(ctx, assignedIssues.ToConds(), func() error {
+		return removeOrgUser(ctx, org, user)
+	})
+}
+
+func removeOrgUser(ctx context.Context, org *organization.Organization, user *user_model.User) error {
 	ou := new(organization.OrgUser)
 
 	has, err := db.GetEngine(ctx).

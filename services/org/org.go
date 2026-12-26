@@ -157,11 +157,6 @@ func updateRepoForVisibilityChanged(ctx context.Context, repo *repo_model.Reposi
 		return err
 	}
 
-	// If visibility is changed, we need to update the issue indexer.
-	// Since the data in the issue indexer have field to indicate if the repo is public or not.
-	// FIXME: it should check organization visibility instead of repository visibility only.
-	issue_indexer.UpdateRepoIndexer(ctx, repo.ID)
-
 	forkRepos, err := repo_model.GetRepositoriesByForkID(ctx, repo.ID)
 	if err != nil {
 		return fmt.Errorf("getRepositoriesByForkID: %w", err)
@@ -182,25 +177,30 @@ func ChangeOrganizationVisibility(ctx context.Context, org *org_model.Organizati
 	oldVisibility := org.Visibility
 	org.Visibility = visibility
 	// FIXME: If it's a big forks network(forks and sub forks), the database transaction will be too long to fail.
-	if err := db.WithTx(ctx, func(ctx context.Context) error {
+	repos, err := db.WithTx2(ctx, func(ctx context.Context) (repo_model.RepositoryList, error) {
 		if err := user_model.UpdateUserColsNoAutoTime(ctx, org.AsUser(), "visibility"); err != nil {
-			return err
+			return nil, err
 		}
 
 		repos, _, err := repo_model.GetUserRepositories(ctx, repo_model.SearchRepoOptions{
 			OwnerID: org.ID, Private: true, ListOptions: db.ListOptionsAll,
 		})
 		if err != nil {
-			return err
+			return nil, err
 		}
 		for _, repo := range repos {
 			if err := updateRepoForVisibilityChanged(ctx, repo, visibility == structs.VisibleTypePrivate); err != nil {
-				return fmt.Errorf("updateRepoForVisibilityChanged: %w", err)
+				return nil, fmt.Errorf("updateRepoForVisibilityChanged: %w", err)
 			}
 		}
-		return nil
-	}); err != nil {
+		return repos, nil
+	})
+	if err != nil {
 		return err
+	}
+
+	for _, repo := range repos {
+		issue_indexer.UpdateRepoIndexer(ctx, repo.ID) // after the commit, the queue worker reads the owner's visibility from the database
 	}
 
 	audit.Record(ctx, audit_model.OrganizationVisibility, org.AsUser(),

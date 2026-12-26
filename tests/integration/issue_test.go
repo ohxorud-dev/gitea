@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"path"
 	"slices"
@@ -25,6 +26,7 @@ import (
 	user_model "gitea.dev/models/user"
 	"gitea.dev/modules/indexer/issues"
 	"gitea.dev/modules/optional"
+	"gitea.dev/modules/queue"
 	"gitea.dev/modules/references"
 	"gitea.dev/modules/setting"
 	api "gitea.dev/modules/structs"
@@ -382,6 +384,62 @@ func TestIssueSearchFollowsReviewsAndDeletion(t *testing.T) {
 	assertFound(issues.SearchOptions{}, true)
 	MakeRequest(t, NewRequest(t, "DELETE", "/api/v1/repos/user2/repo1/issues/3").AddTokenAuth(token2), http.StatusNoContent)
 	assertFound(issues.SearchOptions{}, false)
+}
+
+func TestIssueSearchFollowsIndirectChanges(t *testing.T) {
+	defer tests.PrepareTestEnv(t)()
+	const issueLink = "/repos/org3/repo3/issues/1"
+	token := getUserToken(t, "user1", auth_model.AccessTokenScopeAll)
+	call := func(method, link string, body any, status int) *httptest.ResponseRecorder {
+		t.Helper()
+		return MakeRequest(t, NewRequestWithJSON(t, method, "/api/v1"+link, body).AddTokenAuth(token), status)
+	}
+	assertFound := func(reason string, opts issues.SearchOptions) {
+		t.Helper()
+		require.NoError(t, queue.GetManager().FlushAll(t.Context(), 10*time.Second))
+		opts.Keyword, opts.RepoIDs = "content6", []int64{3}
+		ids, _, err := issues.SearchIssues(t.Context(), &opts)
+		assert.NoError(t, err)
+		assert.Equal(t, []int64{6}, ids, reason)
+	}
+	addLabel := func(id int64) {
+		t.Helper()
+		call("POST", issueLink+"/labels", &api.IssueLabelsOption{Labels: []any{id}}, http.StatusOK)
+		assertFound("label added", issues.SearchOptions{IncludedLabelIDs: []int64{id}})
+	}
+
+	label := DecodeJSON(t, call("POST", "/repos/org3/repo3/labels", &api.CreateLabelOption{Name: "temp", Color: "#abcdef"}, http.StatusCreated), &api.Label{})
+	addLabel(label.ID)
+	call("DELETE", fmt.Sprintf("/repos/org3/repo3/labels/%d", label.ID), nil, http.StatusNoContent)
+	assertFound("repository label deleted", issues.SearchOptions{NoLabelOnly: true})
+
+	addLabel(3)
+	call("DELETE", "/orgs/org3/labels/3", nil, http.StatusNoContent)
+	assertFound("organization label deleted", issues.SearchOptions{NoLabelOnly: true})
+
+	milestone := DecodeJSON(t, call("POST", "/repos/org3/repo3/milestones", &api.CreateMilestoneOption{Title: "temp"}, http.StatusCreated), &api.Milestone{})
+	call("PATCH", issueLink, &api.EditIssueOption{Milestone: &milestone.ID}, http.StatusCreated)
+	assertFound("milestone set", issues.SearchOptions{MilestoneIDs: []int64{milestone.ID}})
+	call("DELETE", fmt.Sprintf("/repos/org3/repo3/milestones/%d", milestone.ID), nil, http.StatusNoContent)
+	assertFound("milestone deleted", issues.SearchOptions{MilestoneIDs: []int64{0}})
+
+	for _, access := range []struct{ user, grantLink, revokeMethod, revokeLink string }{
+		{"user5", "/repos/org3/repo3/collaborators/user5", "DELETE", "/repos/org3/repo3/collaborators/user5"},
+		{"user4", "/teams/2/members/user4", "DELETE", "/teams/2/members/user4"},
+		{"user4", "/teams/2/members/user4", "DELETE", "/orgs/org3/members/user4"},
+		{"user5", "/repos/org3/repo3/collaborators/user5", "PUT", "/orgs/org3/blocks/user5"},
+		{"user8", "/repos/org3/repo3/collaborators/user8", "DELETE", "/admin/users/user8"},
+	} {
+		call("PUT", access.grantLink, nil, http.StatusNoContent)
+		call("PATCH", issueLink, &api.EditIssueOption{Assignees: []string{access.user}}, http.StatusCreated)
+		assertFound("assigned", issues.SearchOptions{AssigneeID: "(any)"})
+		call(access.revokeMethod, access.revokeLink, nil, http.StatusNoContent)
+		assertFound(access.revokeMethod+" "+access.revokeLink, issues.SearchOptions{AssigneeID: "(none)"})
+	}
+
+	addLabel(4)
+	call("POST", "/repos/org3/repo3/transfer", &api.TransferRepoOption{NewOwner: "user2"}, http.StatusAccepted)
+	assertFound("repository transferred", issues.SearchOptions{NoLabelOnly: true})
 }
 
 func testNewIssue(t *testing.T, session *TestSession, user, repo, title, content string) string {

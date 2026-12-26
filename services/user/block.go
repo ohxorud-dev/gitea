@@ -11,6 +11,7 @@ import (
 	org_model "gitea.dev/models/organization"
 	repo_model "gitea.dev/models/repo"
 	user_model "gitea.dev/models/user"
+	issue_indexer "gitea.dev/modules/indexer/issues"
 	"gitea.dev/modules/setting"
 	repo_service "gitea.dev/services/repository"
 
@@ -78,6 +79,14 @@ func BlockUser(ctx context.Context, doer, blocker, blockee *user_model.User, not
 		return user_model.ErrCanNotBlock
 	}
 
+	assignedIssues := (&issues_model.AssignedIssuesOptions{AssigneeID: blockee.ID, RepoOwnerID: blocker.ID}).ToConds().
+		Or((&issues_model.AssignedIssuesOptions{AssigneeID: blocker.ID, RepoOwnerID: blockee.ID}).ToConds())
+	return issue_indexer.UpdateIssueIndexerAfter(ctx, assignedIssues, func() error {
+		return blockUser(ctx, doer, blocker, blockee, note)
+	})
+}
+
+func blockUser(ctx context.Context, doer, blocker, blockee *user_model.User, note string) error {
 	return db.WithTx(ctx, func(ctx context.Context) error {
 		// unfollow each other
 		if err := user_model.UnfollowUser(ctx, blocker.ID, blockee.ID); err != nil {
