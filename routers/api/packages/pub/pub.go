@@ -56,18 +56,20 @@ type packageVersions struct {
 }
 
 type versionMetadata struct {
-	Version    string    `json:"version"`
-	ArchiveURL string    `json:"archive_url"`
-	Published  time.Time `json:"published"`
-	Pubspec    any       `json:"pubspec,omitempty"`
+	Version       string    `json:"version"`
+	ArchiveURL    string    `json:"archive_url"`
+	ArchiveSHA256 string    `json:"archive_sha256"`
+	Published     time.Time `json:"published"`
+	Pubspec       any       `json:"pubspec,omitempty"`
 }
 
 func packageDescriptorToMetadata(baseURL string, pd *packages_model.PackageDescriptor) *versionMetadata {
 	return &versionMetadata{
-		Version:    pd.Version.Version,
-		ArchiveURL: fmt.Sprintf("%s/files/%s.tar.gz", baseURL, url.PathEscape(pd.Version.Version)),
-		Published:  pd.Version.CreatedUnix.AsLocalTime(),
-		Pubspec:    packages_model.DescriptorMetadata[*pub_module.Metadata](pd).Pubspec,
+		Version:       pd.Version.Version,
+		ArchiveURL:    fmt.Sprintf("%s/files/%s.tar.gz", baseURL, url.PathEscape(pd.Version.Version)),
+		ArchiveSHA256: pd.Files[0].Blob.HashSHA256,
+		Published:     pd.Version.CreatedUnix.AsLocalTime(),
+		Pubspec:       packages_model.DescriptorMetadata[*pub_module.Metadata](pd).Pubspec,
 	}
 }
 

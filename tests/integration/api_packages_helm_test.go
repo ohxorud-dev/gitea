@@ -7,6 +7,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"crypto/sha256"
 	"fmt"
 	"net/http"
 	"testing"
@@ -231,6 +232,7 @@ qtgooNdohoyGSzR5oapd7fEvauRQswJxOA0m0V+u9/eyLR0+JcYB8Udi1prnWf8=
 		assert.Equal(t, packageAuthor, cv.Maintainers[0].Name)
 		assert.Len(t, cv.Dependencies, 1)
 		assert.ElementsMatch(t, []string{fmt.Sprintf("%s%s/%s", setting.AppURL, url[1:], filename)}, cv.URLs)
+		assert.Equal(t, fmt.Sprintf("%x", sha256.Sum256(content)), cv.Digest)
 
 		assert.Equal(t, url, result.ServerInfo.ContextPath)
 	})

@@ -70,6 +70,15 @@ func Index(ctx *context.Context) {
 		ServerInfo *ServerInfo                `yaml:"serverInfo,omitempty"`
 	}
 
+	digests, err := packages_model.GetLeadFileHashes(ctx, &packages_model.PackageFileSearchOptions{
+		OwnerID:     ctx.Package.Owner.ID,
+		PackageType: packages_model.TypeHelm,
+	})
+	if err != nil {
+		apiError(ctx, http.StatusInternalServerError, err)
+		return
+	}
+
 	entries := make(map[string][]*ChartVersion)
 	for _, pv := range pvs {
 		metadata := &helm_module.Metadata{}
@@ -82,6 +91,7 @@ func Index(ctx *context.Context) {
 			Metadata: *metadata,
 			Created:  pv.CreatedUnix.AsTime(),
 			URLs:     []string{fmt.Sprintf("%s/%s", baseURL, url.PathEscape(createFilename(metadata)))},
+			Digest:   digests[pv.ID],
 		})
 	}
 

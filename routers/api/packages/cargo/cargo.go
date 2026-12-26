@@ -4,6 +4,8 @@
 package cargo
 
 import (
+	"bytes"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"net/http"
@@ -74,7 +76,8 @@ func EnumeratePackageVersions(ctx *context.Context) {
 		return
 	}
 
-	ctx.PlainTextBytes(http.StatusOK, b.Bytes())
+	ctx.Resp.Header().Set("ETag", fmt.Sprintf(`W/"%x"`, sha256.Sum256(b.Bytes())))
+	ctx.ServeContent(bytes.NewReader(b.Bytes()), context.ServeHeaderOptions{ContentType: "text/plain;charset=utf-8"})
 }
 
 type SearchResult struct {

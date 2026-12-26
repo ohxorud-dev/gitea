@@ -269,6 +269,9 @@ func testPackageCargo(t *testing.T, _ *neturl.URL) {
 						assert.Equal(t, "https://gitea.io/user/_cargo-index", *dep.Registry)
 						assert.Nil(t, dep.Package)
 						assert.Equal(t, "1.70", entry.RustVersion)
+
+						req = NewRequest(t, "GET", root+"/"+cargo_service.BuildPackagePath(packageName)).SetHeader("If-None-Match", resp.Header().Get("ETag"))
+						MakeRequest(t, req, http.StatusNotModified)
 					})
 				})
 			})

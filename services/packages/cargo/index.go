@@ -176,7 +176,7 @@ func BuildPackageIndex(ctx context.Context, p *packages_model.Package) (*bytes.B
 		}
 
 		yanked, _ := strconv.ParseBool(pd.VersionProperties.GetByName(cargo_module.PropertyYanked))
-		entry, err := json.Marshal(&IndexVersionEntry{
+		entry, err := json.MarshalDeterministic(&IndexVersionEntry{
 			Name:         pd.Package.Name,
 			Version:      pd.Version.Version,
 			Dependencies: dependencies,

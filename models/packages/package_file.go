@@ -249,6 +249,28 @@ func HasFiles(ctx context.Context, opts *PackageFileSearchOptions) (bool, error)
 	return db.Exist[PackageFile](ctx, opts.toConds())
 }
 
+// GetLeadFileHashes returns the SHA256 of the lead file of each version matching the search options, by version ID
+func GetLeadFileHashes(ctx context.Context, opts *PackageFileSearchOptions) (map[int64]string, error) {
+	var files []struct {
+		VersionID  int64
+		HashSHA256 string `xorm:"hash_sha256"`
+	}
+	err := db.GetEngine(ctx).
+		Table("package_file").
+		Select("package_file.version_id, package_blob.hash_sha256").
+		Join("INNER", "package_blob", "package_blob.id = package_file.blob_id").
+		Where(opts.toConds().And(builder.Eq{"package_file.is_lead": true})).
+		Find(&files)
+	if err != nil {
+		return nil, err
+	}
+	hashes := make(map[int64]string, len(files))
+	for _, f := range files {
+		hashes[f.VersionID] = f.HashSHA256
+	}
+	return hashes, nil
+}
+
 // CalculateFileSize sums up all blob sizes matching the search options.
 // It does NOT respect the deduplication of blobs.
 func CalculateFileSize(ctx context.Context, opts *PackageFileSearchOptions) (int64, error) {

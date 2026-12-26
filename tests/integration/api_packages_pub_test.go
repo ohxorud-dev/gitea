@@ -6,6 +6,7 @@ package integration
 import (
 	"bytes"
 	"compress/gzip"
+	"crypto/sha256"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -118,10 +119,11 @@ description: ` + packageDescription,
 	})
 
 	type VersionMetadata struct {
-		Version    string    `json:"version"`
-		ArchiveURL string    `json:"archive_url"`
-		Published  time.Time `json:"published"`
-		Pubspec    any       `json:"pubspec,omitempty"`
+		Version       string    `json:"version"`
+		ArchiveURL    string    `json:"archive_url"`
+		ArchiveSHA256 string    `json:"archive_sha256"`
+		Published     time.Time `json:"published"`
+		Pubspec       any       `json:"pubspec,omitempty"`
 	}
 
 	t.Run("Download", func(t *testing.T) {
@@ -134,6 +136,7 @@ description: ` + packageDescription,
 
 		assert.Equal(t, packageVersion, result.Version)
 		assert.NotNil(t, result.Pubspec)
+		assert.Equal(t, fmt.Sprintf("%x", sha256.Sum256(content)), result.ArchiveSHA256)
 
 		req = NewRequest(t, "GET", result.ArchiveURL)
 		resp = MakeRequest(t, req, http.StatusOK)
