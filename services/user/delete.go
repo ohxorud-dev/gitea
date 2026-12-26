@@ -16,11 +16,16 @@ import (
 	git_model "gitea.dev/models/git"
 	issues_model "gitea.dev/models/issues"
 	"gitea.dev/models/organization"
+	packages_model "gitea.dev/models/packages"
 	access_model "gitea.dev/models/perm/access"
+	project_model "gitea.dev/models/project"
 	pull_model "gitea.dev/models/pull"
 	repo_model "gitea.dev/models/repo"
+	secret_model "gitea.dev/models/secret"
 	user_model "gitea.dev/models/user"
+	"gitea.dev/models/webhook"
 	"gitea.dev/modules/setting"
+	project_service "gitea.dev/services/projects"
 
 	_ "image/jpeg" // Needed for jpeg support
 
@@ -71,6 +76,25 @@ func deleteUser(ctx context.Context, u *user_model.User, purge bool) (err error)
 	}
 	// ***** END: Follow *****
 
+	if err := repo_model.DeleteRepositoryTransfersByRecipient(ctx, u.ID); err != nil {
+		return fmt.Errorf("delete repository transfers: %w", err)
+	}
+
+	projectIDs, err := project_model.GetAllProjectsIDsByOwnerIDAndType(ctx, u.ID, project_model.TypeIndividual)
+	if err != nil {
+		return fmt.Errorf("get all projects: %w", err)
+	}
+	for _, projectID := range projectIDs {
+		if err := project_service.DeleteProject(ctx, projectID); err != nil {
+			return fmt.Errorf("delete project: %w", err)
+		}
+	}
+
+	if _, err := e.In("hook_id", builder.Select("id").From("webhook").Where(builder.Eq{"owner_id": u.ID})).
+		Delete(&webhook.HookTask{}); err != nil {
+		return fmt.Errorf("delete hook tasks: %w", err)
+	}
+
 	if err = db.DeleteBeans(ctx,
 		&auth_model.AccessToken{UID: u.ID},
 		&repo_model.Collaboration{UserID: u.ID},
@@ -99,6 +123,12 @@ func deleteUser(ctx context.Context, u *user_model.User, purge bool) (err error)
 		&auth_model.WebAuthnCredential{UserID: u.ID},
 		&activities_model.Notification{UserID: u.ID},
 		&issues_model.IssueWatch{UserID: u.ID},
+		&repo_model.Redirect{OwnerID: u.ID},
+		&packages_model.PackageCleanupRule{OwnerID: u.ID},
+		&secret_model.Secret{OwnerID: u.ID},
+		&webhook.Webhook{OwnerID: u.ID},
+		&actions_model.ActionVariable{OwnerID: u.ID},
+		&actions_model.ActionTasksVersion{OwnerID: u.ID},
 	); err != nil {
 		return fmt.Errorf("deleteBeans: %w", err)
 	}

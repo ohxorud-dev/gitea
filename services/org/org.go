@@ -16,15 +16,18 @@ import (
 	org_model "gitea.dev/models/organization"
 	packages_model "gitea.dev/models/packages"
 	access_model "gitea.dev/models/perm/access"
+	project_model "gitea.dev/models/project"
 	repo_model "gitea.dev/models/repo"
 	secret_model "gitea.dev/models/secret"
 	user_model "gitea.dev/models/user"
+	"gitea.dev/models/webhook"
 	"gitea.dev/modules/git/gitrepo"
 	issue_indexer "gitea.dev/modules/indexer/issues"
 	"gitea.dev/modules/storage"
 	"gitea.dev/modules/structs"
 	"gitea.dev/modules/util"
 	"gitea.dev/services/audit"
+	project_service "gitea.dev/services/projects"
 	repo_service "gitea.dev/services/repository"
 
 	"xorm.io/builder"
@@ -41,6 +44,32 @@ func deleteOrganization(ctx context.Context, org *org_model.Organization) error 
 		return fmt.Errorf("deleteOrganization: delete team review requests: %w", err)
 	}
 
+	if err := repo_model.DeleteRepositoryTransfersByRecipient(ctx, org.ID); err != nil {
+		return fmt.Errorf("delete repository transfers: %w", err)
+	}
+
+	followerIDs, err := db.FindIDs(ctx, "follow", "follow.user_id", builder.Eq{"follow.follow_id": org.ID})
+	if err != nil {
+		return fmt.Errorf("get all followers: %w", err)
+	} else if err = db.DecrByIDs(ctx, followerIDs, "num_following", new(user_model.User)); err != nil {
+		return fmt.Errorf("decrease user num_following: %w", err)
+	}
+
+	projectIDs, err := project_model.GetAllProjectsIDsByOwnerIDAndType(ctx, org.ID, project_model.TypeOrganization)
+	if err != nil {
+		return fmt.Errorf("get all projects: %w", err)
+	}
+	for _, projectID := range projectIDs {
+		if err := project_service.DeleteProject(ctx, projectID); err != nil {
+			return fmt.Errorf("delete project: %w", err)
+		}
+	}
+
+	if _, err := db.GetEngine(ctx).In("hook_id", builder.Select("id").From("webhook").Where(builder.Eq{"owner_id": org.ID})).
+		Delete(&webhook.HookTask{}); err != nil {
+		return fmt.Errorf("delete hook tasks: %w", err)
+	}
+
 	if err := db.DeleteBeans(ctx,
 		&org_model.Team{OrgID: org.ID},
 		&org_model.OrgUser{OrgID: org.ID},
@@ -50,9 +79,20 @@ func deleteOrganization(ctx context.Context, org *org_model.Organization) error 
 		&secret_model.Secret{OwnerID: org.ID},
 		&user_model.Blocking{BlockerID: org.ID},
 		&user_model.Setting{UserID: org.ID},
+		&user_model.Follow{FollowID: org.ID},
+		&user_model.Redirect{RedirectUserID: org.ID},
+		&repo_model.Redirect{OwnerID: org.ID},
+		&repo_model.Collaboration{UserID: org.ID},
+		&access_model.Access{UserID: org.ID},
+		&activities_model.Action{UserID: org.ID},
+		&issues_model.Label{OrgID: org.ID},
+		&packages_model.PackageCleanupRule{OwnerID: org.ID},
+		&webhook.Webhook{OwnerID: org.ID},
 		&actions_model.ActionRunner{OwnerID: org.ID},
 		&actions_model.ActionRunnerToken{OwnerID: org.ID},
 		&actions_model.ActionScopedWorkflowSource{OwnerID: org.ID},
+		&actions_model.ActionTasksVersion{OwnerID: org.ID},
+		&actions_model.ActionVariable{OwnerID: org.ID},
 	); err != nil {
 		return fmt.Errorf("DeleteBeans: %w", err)
 	}

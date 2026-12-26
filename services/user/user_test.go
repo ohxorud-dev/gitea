@@ -16,9 +16,13 @@ import (
 	"gitea.dev/models/db"
 	issues_model "gitea.dev/models/issues"
 	"gitea.dev/models/organization"
+	packages_model "gitea.dev/models/packages"
+	project_model "gitea.dev/models/project"
 	repo_model "gitea.dev/models/repo"
+	secret_model "gitea.dev/models/secret"
 	"gitea.dev/models/unittest"
 	user_model "gitea.dev/models/user"
+	"gitea.dev/models/webhook"
 	"gitea.dev/modules/setting"
 	"gitea.dev/modules/test"
 	"gitea.dev/modules/timeutil"
@@ -72,6 +76,25 @@ func TestDeleteUser(t *testing.T) {
 		group, err := actions_model.CreateRunnerGroup(t.Context(), 24, "gpu")
 		require.NoError(t, err)
 
+		user24 := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: 24})
+		hook := &webhook.Webhook{OwnerID: user24.ID, URL: "http://localhost/hook", Events: "{}"}
+		require.NoError(t, webhook.CreateWebhook(t.Context(), hook))
+		project := &project_model.Project{OwnerID: user24.ID, Title: "user-project", Type: project_model.TypeIndividual, TemplateType: project_model.TemplateTypeBasicKanban}
+		require.NoError(t, project_model.NewProject(t.Context(), project))
+		ownedBeans := []any{
+			&webhook.HookTask{HookID: hook.ID},
+			&project_model.ProjectIssue{ProjectID: project.ID, IssueID: 8},
+			&secret_model.Secret{OwnerID: user24.ID, Name: "SECRET"},
+			&actions_model.ActionVariable{OwnerID: user24.ID, Name: "VAR"},
+			&actions_model.ActionTasksVersion{OwnerID: user24.ID},
+			&packages_model.PackageCleanupRule{OwnerID: user24.ID},
+			&repo_model.Redirect{OwnerID: user24.ID, LowerName: "old-repo"},
+		}
+		require.NoError(t, db.Insert(t.Context(), ownedBeans...))
+		user12 := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: 12})
+		offeredRepo := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{OwnerID: user12.ID})
+		require.NoError(t, repo_model.CreatePendingRepositoryTransfer(t.Context(), user12, user24, offeredRepo.ID, nil, false))
+
 		// assert they exist before deletion
 		unittest.AssertExistsAndLoadBean(t, &auth.TwoFactor{UID: 24})
 		unittest.AssertExistsAndLoadBean(t, &auth.WebAuthnCredential{UserID: 32})
@@ -85,6 +108,10 @@ func TestDeleteUser(t *testing.T) {
 		}
 
 		// assert they do not exist after deletion
+		for _, bean := range append(ownedBeans, hook, project, &project_model.Column{ProjectID: project.ID}, &repo_model.RepoTransfer{RepoID: offeredRepo.ID}) {
+			unittest.AssertNotExistsBean(t, bean)
+		}
+		assert.Equal(t, repo_model.RepositoryReady, unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: offeredRepo.ID}).Status)
 		unittest.AssertNotExistsBean(t, &actions_model.ActionRunnerGroup{ID: group.ID})
 		unittest.AssertNotExistsBean(t, &auth.TwoFactor{UID: 24})
 		unittest.AssertNotExistsBean(t, &auth.WebAuthnCredential{UserID: 32})

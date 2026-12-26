@@ -19,6 +19,7 @@ import (
 	"gitea.dev/modules/git"
 	"gitea.dev/modules/setting"
 	"gitea.dev/modules/test"
+	"gitea.dev/modules/util"
 	"gitea.dev/services/feed"
 	notify_service "gitea.dev/services/notify"
 
@@ -188,6 +189,18 @@ func TestRepositoryTransfer(t *testing.T) {
 	// Reject transfer
 	err = RejectRepositoryTransfer(t.Context(), repo2, doer)
 	assert.True(t, repo_model.IsErrNoPendingTransfer(err))
+
+	// The user who started the transfer was deleted
+	deletedUser := &user_model.User{ID: 1000}
+	user5 := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: 5})
+	require.NoError(t, repo_model.CreatePendingRepositoryTransfer(t.Context(), deletedUser, user5, repo2.ID, nil, false))
+	transfer, err = repo_model.GetPendingRepositoryTransfer(t.Context(), repo2)
+	require.NoError(t, err)
+	assert.NoError(t, CancelRepositoryTransfer(t.Context(), transfer, user2))
+	assert.True(t, transfer.Doer.IsGhost())
+	require.NoError(t, repo_model.CreatePendingRepositoryTransfer(t.Context(), deletedUser, user5, repo2.ID, nil, false))
+	assert.ErrorIs(t, AcceptTransferOwnership(t.Context(), repo2, user2), util.ErrPermissionDenied)
+	assert.NoError(t, AcceptTransferOwnership(t.Context(), repo2, user5))
 }
 
 // Test transfer rejections

@@ -7,13 +7,18 @@ import (
 	"testing"
 
 	actions_model "gitea.dev/models/actions"
+	activities_model "gitea.dev/models/activities"
 	auth_model "gitea.dev/models/auth"
 	"gitea.dev/models/db"
 	issues_model "gitea.dev/models/issues"
 	"gitea.dev/models/organization"
+	packages_model "gitea.dev/models/packages"
+	access_model "gitea.dev/models/perm/access"
+	project_model "gitea.dev/models/project"
 	repo_model "gitea.dev/models/repo"
 	"gitea.dev/models/unittest"
 	user_model "gitea.dev/models/user"
+	"gitea.dev/models/webhook"
 	"gitea.dev/modules/structs"
 	"gitea.dev/modules/util"
 
@@ -62,7 +67,34 @@ func TestOrg(t *testing.T) {
 		grant, err := app.CreateGrant(t.Context(), 4, "")
 		require.NoError(t, err)
 
+		hook := &webhook.Webhook{OwnerID: org.ID, URL: "http://localhost/hook", Events: "{}"}
+		require.NoError(t, webhook.CreateWebhook(t.Context(), hook))
+		project := &project_model.Project{OwnerID: org.ID, Title: "org-project", Type: project_model.TypeOrganization, TemplateType: project_model.TemplateTypeBasicKanban}
+		require.NoError(t, project_model.NewProject(t.Context(), project))
+		ownedBeans := []any{
+			&webhook.HookTask{HookID: hook.ID},
+			&project_model.ProjectIssue{ProjectID: project.ID, IssueID: 1},
+			&actions_model.ActionTasksVersion{OwnerID: org.ID},
+			&actions_model.ActionVariable{OwnerID: org.ID, Name: "VAR"},
+			&activities_model.Action{UserID: org.ID},
+			&issues_model.Label{OrgID: org.ID, Name: "org-label"},
+			&packages_model.PackageCleanupRule{OwnerID: org.ID},
+			&repo_model.Redirect{OwnerID: org.ID, LowerName: "old-repo"},
+			&repo_model.Collaboration{UserID: org.ID, RepoID: 1},
+			&access_model.Access{UserID: org.ID, RepoID: 1},
+			&user_model.Redirect{RedirectUserID: org.ID, LowerName: "old-org"},
+		}
+		require.NoError(t, db.Insert(t.Context(), ownedBeans...))
+		follower := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: 4})
+		require.NoError(t, user_model.FollowUser(t.Context(), follower, org.AsUser()))
+		require.NoError(t, repo_model.CreatePendingRepositoryTransfer(t.Context(), follower, org.AsUser(), 1, nil, true))
+
 		assert.NoError(t, DeleteOrganization(t.Context(), org, false))
+		for _, bean := range append(ownedBeans, hook, project, &project_model.Column{ProjectID: project.ID}, &user_model.Follow{FollowID: org.ID}, &repo_model.RepoTransfer{RepoID: 1}) {
+			unittest.AssertNotExistsBean(t, bean)
+		}
+		assert.Equal(t, follower.NumFollowing, unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: follower.ID}).NumFollowing)
+		assert.Equal(t, repo_model.RepositoryReady, unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: 1}).Status)
 		unittest.AssertNotExistsBean(t, &actions_model.ActionRunnerGroup{ID: group.ID})
 		unittest.AssertNotExistsBean(t, &actions_model.ActionRunnerAccess{GroupID: group.ID})
 		unittest.AssertNotExistsBean(t, &organization.Organization{ID: 6})

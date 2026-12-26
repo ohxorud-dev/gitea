@@ -127,11 +127,9 @@ func (r *RepoTransfer) LoadAttributes(ctx context.Context) error {
 	}
 
 	if r.Doer == nil {
-		u, err := user_model.GetUserByID(ctx, r.DoerID)
-		if err != nil {
-			return err
-		}
-		r.Doer = u
+		var err error
+		r.DoerID, r.Doer, err = user_model.GetPossibleUserByID(ctx, r.DoerID)
+		return err
 	}
 
 	return nil
@@ -207,6 +205,16 @@ func GetPendingRepositoryTransfer(ctx context.Context, repo *Repository) (*RepoT
 
 func DeleteRepositoryTransfer(ctx context.Context, repoID int64) error {
 	_, err := db.GetEngine(ctx).Where("repo_id = ?", repoID).Delete(&RepoTransfer{})
+	return err
+}
+
+// DeleteRepositoryTransfersByRecipient cancels the pending transfers to a recipient, their repositories can't be opened without it
+func DeleteRepositoryTransfersByRecipient(ctx context.Context, recipientID int64) error {
+	if _, err := db.GetEngine(ctx).In("id", builder.Select("repo_id").From("repo_transfer").Where(builder.Eq{"recipient_id": recipientID})).
+		Cols("status").NoAutoTime().Update(&Repository{Status: RepositoryReady}); err != nil {
+		return err
+	}
+	_, err := db.GetEngine(ctx).Delete(&RepoTransfer{RecipientID: recipientID})
 	return err
 }
 
