@@ -561,6 +561,7 @@ jobs:
 				require.NoError(t, err)
 				assert.Equal(t, retainedCommitID, gtCtx["sha"].GetStringValue())
 				assert.Equal(t, actionRun.WorkflowID, gtCtx["workflow"].GetStringValue())
+				assert.Equal(t, actionRun.Repo.FullName()+"/"+wfTreePath+"@"+gtCtx["ref"].GetStringValue(), gtCtx["workflow_ref"].GetStringValue())
 				assert.Equal(t, setting.Actions.DefaultActionsURL.URL(), gtCtx["gitea_default_actions_url"].GetStringValue())
 				token := gtCtx["token"].GetStringValue()
 				assert.Equal(t, actionTask.TokenLastEight, token[len(token)-8:])

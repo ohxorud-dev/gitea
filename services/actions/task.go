@@ -243,6 +243,12 @@ func generateTaskContext(ctx context.Context, t *actions_model.ActionTask) (*str
 			return nil, err
 		}
 	}
+	ref, _ := gitCtx["ref"].(string)
+	if file, _, err := runWorkflowFile(ctx, t.Job.Run, ref); err != nil { // not in GenerateGiteaContext, to avoid reading git on every evaluation
+		log.Error("generateTaskContext: workflow file of run %d: %v", t.Job.RunID, err)
+	} else {
+		gitCtx["workflow_ref"] = file.String()
+	}
 	gitCtx["token"] = t.Token
 	gitCtx["gitea_runtime_token"] = giteaRuntimeToken
 	if allowed, err := taskAllowsOIDCToken(ctx, t); err != nil {

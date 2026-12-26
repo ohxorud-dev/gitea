@@ -138,6 +138,14 @@ func (run *ActionRun) PrettyRef() string {
 	return refName.ShortName()
 }
 
+// HeadBranch returns the branch of the run, for pull request runs it is the head branch of the pull request
+func (run *ActionRun) HeadBranch() string {
+	if payload, err := run.GetPullRequestEventPayload(); err == nil && payload.PullRequest != nil && payload.PullRequest.Head != nil {
+		return payload.PullRequest.Head.Name
+	}
+	return git.RefName(run.Ref).BranchName()
+}
+
 // RefTooltip return a tooltip of run's ref. For pull request, it's the title of the PR, otherwise it's the ShortName.
 func (run *ActionRun) RefTooltip() string {
 	payload, err := run.GetPullRequestEventPayload()

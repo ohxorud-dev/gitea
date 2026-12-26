@@ -127,6 +127,20 @@ func TestToActionWorkflowRun_UsesTriggerEvent(t *testing.T) {
 	assert.Equal(t, "schedule", apiRun.Event)
 }
 
+func TestToActionWorkflowRun_PullRequestHeadBranch(t *testing.T) {
+	assert.NoError(t, unittest.PrepareTestDatabase())
+
+	run := unittest.AssertExistsAndLoadBean(t, &actions_model.ActionRun{ID: 803})
+	run.Repo = unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: 2})
+	run.Event = "pull_request"
+	run.Ref = "refs/pull/1/head"
+	run.EventPayload = `{"pull_request":{"head":{"label":"feature","ref":"refs/pull/1/head"}}}`
+
+	apiRun, err := ToActionWorkflowRun(t.Context(), run, nil, true)
+	require.NoError(t, err)
+	assert.Equal(t, "feature", apiRun.HeadBranch)
+}
+
 func TestToActionWorkflowJob_StepStatusAndBatchParity(t *testing.T) {
 	assert.NoError(t, unittest.PrepareTestDatabase())
 	ctx := t.Context()
