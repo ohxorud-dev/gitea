@@ -65,6 +65,7 @@ func ListAccessTokens(ctx *context.APIContext) {
 		apiTokens[i] = convert.ToAccessToken(tokens[i])
 	}
 
+	ctx.SetLinkHeader(count, opts.PageSize)
 	ctx.SetTotalCountHeader(count)
 	ctx.JSON(http.StatusOK, &apiTokens)
 }
@@ -255,8 +256,9 @@ func ListOauth2Applications(ctx *context.APIContext) {
 	//   "200":
 	//     "$ref": "#/responses/OAuth2ApplicationList"
 
+	listOptions := utils.GetListOptions(ctx)
 	apps, total, err := db.FindAndCount[auth_model.OAuth2Application](ctx, auth_model.FindOAuth2ApplicationsOptions{
-		ListOptions: utils.GetListOptions(ctx),
+		ListOptions: listOptions,
 		OwnerID:     ctx.Doer.ID,
 	})
 	if err != nil {
@@ -270,6 +272,7 @@ func ListOauth2Applications(ctx *context.APIContext) {
 		apiApps[i].ClientSecret = "" // Hide secret on application list
 	}
 
+	ctx.SetLinkHeader(total, listOptions.PageSize)
 	ctx.SetTotalCountHeader(total)
 	ctx.JSON(http.StatusOK, &apiApps)
 }

@@ -19,8 +19,9 @@ import (
 
 // ListScopedWorkflowSources lists the scoped workflow sources of ownerID, 0 for the instance-level sources
 func ListScopedWorkflowSources(ctx *context.APIContext, ownerID int64) {
+	listOptions := utils.GetListOptions(ctx)
 	sources, total, err := db.FindAndCount[actions_model.ActionScopedWorkflowSource](ctx, actions_model.FindScopedWorkflowSourceOpts{
-		ListOptions: utils.GetListOptions(ctx),
+		ListOptions: listOptions,
 		OwnerIDs:    []int64{ownerID},
 	})
 	if err != nil {
@@ -44,6 +45,7 @@ func ListScopedWorkflowSources(ctx *context.APIContext, ownerID int64) {
 		}
 		res.Entries[i] = &api.ActionScopedWorkflowSource{Repository: convert.ToRepo(ctx, repo, permission)}
 	}
+	ctx.SetLinkHeader(total, listOptions.PageSize)
 	ctx.SetTotalCountHeader(total)
 	ctx.JSON(http.StatusOK, res)
 }

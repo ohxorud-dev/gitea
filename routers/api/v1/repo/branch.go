@@ -322,14 +322,23 @@ func ListBranches(ctx *context.APIContext) {
 			IsDeletedBranch: optional.Some(false),
 			Keyword:         keyword,
 		}
+		countOpts := branchOpts
+		countOpts.Keyword = "" // a search matching nothing does not mean that the branches are not synced
 		var err error
-		totalNumOfBranches, err = db.Count[git_model.Branch](ctx, branchOpts)
+		totalNumOfBranches, err = db.Count[git_model.Branch](ctx, countOpts)
 		if err != nil {
 			ctx.APIErrorInternal(err)
 			return
 		}
 		if totalNumOfBranches == 0 { // sync branches immediately because non-empty repository should have at least 1 branch
 			totalNumOfBranches, err = repo_module.SyncRepoBranches(ctx, ctx.Repo.Repository.ID, 0)
+			if err != nil {
+				ctx.APIErrorInternal(err)
+				return
+			}
+		}
+		if keyword != "" {
+			totalNumOfBranches, err = db.Count[git_model.Branch](ctx, branchOpts)
 			if err != nil {
 				ctx.APIErrorInternal(err)
 				return

@@ -52,6 +52,7 @@ func ListCronTasks(ctx *context.APIContext) {
 		}
 	}
 
+	ctx.SetLinkHeader(int64(count), listOpts.PageSize)
 	ctx.SetTotalCountHeader(int64(count))
 	ctx.JSON(http.StatusOK, res)
 }

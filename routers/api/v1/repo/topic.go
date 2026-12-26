@@ -65,6 +65,7 @@ func ListTopics(ctx *context.APIContext) {
 		topicNames[i] = topic.Name
 	}
 
+	ctx.SetLinkHeader(total, opts.PageSize)
 	ctx.SetTotalCountHeader(total)
 	ctx.JSON(http.StatusOK, map[string]any{
 		"topics": topicNames,
@@ -291,6 +292,7 @@ func TopicSearch(ctx *context.APIContext) {
 		topicResponses[i] = convert.ToTopicResponse(topic)
 	}
 
+	ctx.SetLinkHeader(total, opts.PageSize)
 	ctx.SetTotalCountHeader(total)
 	ctx.JSON(http.StatusOK, api.TopicListResponse{
 		Topics: topicResponses,

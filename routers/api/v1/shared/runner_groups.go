@@ -95,6 +95,7 @@ func ListRunnerGroups(ctx *context.APIContext) {
 	for i, group := range page {
 		res.Entries[i] = convert.ToActionRunnerGroup(group, ownerID, runnerGroupsURL(ctx, ownerID))
 	}
+	ctx.SetLinkHeader(res.TotalCount, listOptions.PageSize)
 	ctx.SetTotalCountHeader(res.TotalCount)
 	ctx.JSON(http.StatusOK, res)
 }

@@ -172,7 +172,7 @@ func ListPushMirrors(ctx *context.APIContext) {
 	for _, mirror := range pushMirrors {
 		responsePushMirrors = append(responsePushMirrors, convert.ToPushMirror(repo, mirror))
 	}
-	ctx.SetLinkHeader(int64(len(responsePushMirrors)), utils.GetListOptions(ctx).PageSize)
+	ctx.SetLinkHeader(count, utils.GetListOptions(ctx).PageSize)
 	ctx.SetTotalCountHeader(count)
 	ctx.JSON(http.StatusOK, responsePushMirrors)
 }

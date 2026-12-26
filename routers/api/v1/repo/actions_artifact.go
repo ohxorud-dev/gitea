@@ -55,6 +55,14 @@ func GetArtifactsOfRun(ctx *context.APIContext) {
 	//   description: name of the artifact
 	//   type: string
 	//   required: false
+	// - name: page
+	//   in: query
+	//   description: page number of results to return (1-based)
+	//   type: integer
+	// - name: limit
+	//   in: query
+	//   description: page size of results
+	//   type: integer
 	// responses:
 	//   "200":
 	//     "$ref": "#/responses/ArtifactsList"
@@ -64,12 +72,13 @@ func GetArtifactsOfRun(ctx *context.APIContext) {
 	artifactName := ctx.Req.URL.Query().Get("name")
 	repoID, runID := ctx.Repo.Repository.ID, ctx.PathParamInt64("run")
 
+	listOptions := utils.GetListOptions(ctx)
 	artifacts, total, err := db.FindAndCount[actions_model.ActionArtifact](ctx, actions_model.FindArtifactsOptions{
 		RepoID:               repoID,
 		RunID:                runID,
 		ArtifactName:         artifactName,
 		FinalizedArtifactsV4: true,
-		ListOptions:          utils.GetListOptions(ctx),
+		ListOptions:          listOptions,
 	})
 	if err != nil {
 		ctx.APIErrorInternal(err)
@@ -84,6 +93,8 @@ func GetArtifactsOfRun(ctx *context.APIContext) {
 		res.Entries[i] = convert.ToActionArtifact(ctx.Repo.Repository, artifacts[i])
 	}
 
+	ctx.SetLinkHeader(total, listOptions.PageSize)
+	ctx.SetTotalCountHeader(total)
 	ctx.JSON(http.StatusOK, &res)
 }
 
@@ -110,6 +121,14 @@ func GetArtifacts(ctx *context.APIContext) {
 	//   description: name of the artifact
 	//   type: string
 	//   required: false
+	// - name: page
+	//   in: query
+	//   description: page number of results to return (1-based)
+	//   type: integer
+	// - name: limit
+	//   in: query
+	//   description: page size of results
+	//   type: integer
 	// responses:
 	//   "200":
 	//     "$ref": "#/responses/ArtifactsList"
@@ -119,11 +138,12 @@ func GetArtifacts(ctx *context.APIContext) {
 	repoID := ctx.Repo.Repository.ID
 	artifactName := ctx.Req.URL.Query().Get("name")
 
+	listOptions := utils.GetListOptions(ctx)
 	artifacts, total, err := db.FindAndCount[actions_model.ActionArtifact](ctx, actions_model.FindArtifactsOptions{
 		RepoID:               repoID,
 		ArtifactName:         artifactName,
 		FinalizedArtifactsV4: true,
-		ListOptions:          utils.GetListOptions(ctx),
+		ListOptions:          listOptions,
 	})
 	if err != nil {
 		ctx.APIErrorInternal(err)
@@ -138,6 +158,8 @@ func GetArtifacts(ctx *context.APIContext) {
 		res.Entries[i] = convert.ToActionArtifact(ctx.Repo.Repository, artifacts[i])
 	}
 
+	ctx.SetLinkHeader(total, listOptions.PageSize)
+	ctx.SetTotalCountHeader(total)
 	ctx.JSON(http.StatusOK, &res)
 }
 

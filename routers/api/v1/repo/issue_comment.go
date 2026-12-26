@@ -198,6 +198,7 @@ func ListIssueCommentsAndTimeline(ctx *context.APIContext) {
 		apiComments = append(apiComments, convert.ToTimelineComment(ctx, issue.Repo, comment, ctx.Doer))
 	}
 
+	ctx.SetLinkHeader(int64(len(comments)), listOptions.PageSize)
 	ctx.SetTotalCountHeader(int64(len(comments)))
 	ctx.JSON(http.StatusOK, &apiComments)
 }
@@ -307,6 +308,7 @@ func ListRepoIssueComments(ctx *context.APIContext) {
 		apiComments[i] = convert.ToAPIComment(ctx, ctx.Repo.Repository, comments[i])
 	}
 
+	ctx.SetLinkHeader(totalCount, opts.PageSize)
 	ctx.SetTotalCountHeader(totalCount)
 	ctx.JSON(http.StatusOK, &apiComments)
 }

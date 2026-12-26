@@ -139,6 +139,7 @@ func TestAPIRepoBranches(t *testing.T) {
 			resp = MakeRequest(t, NewRequestf(t, "GET", "/api/v1/repos/org3/repo3/branches?q=doesnotexist").AddTokenAuth(token), http.StatusOK)
 			branches = DecodeJSON(t, resp, []api.Branch{})
 			assert.Empty(t, branches)
+			assert.Equal(t, "0", resp.Header().Get("X-Total-Count"))
 		})
 	})
 }

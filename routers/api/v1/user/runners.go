@@ -38,6 +38,14 @@ func ListRunners(ctx *context.APIContext) {
 	//   description: filter by disabled status (true or false)
 	//   type: boolean
 	//   required: false
+	// - name: page
+	//   in: query
+	//   description: page number of results to return (1-based)
+	//   type: integer
+	// - name: limit
+	//   in: query
+	//   description: page size of results
+	//   type: integer
 	// responses:
 	//   "200":
 	//     "$ref": "#/responses/RunnerList"

@@ -45,7 +45,8 @@ func ListSubscribers(ctx *context.APIContext) {
 	//   default:
 	//     "$ref": "#/responses/error"
 
-	subscribers, total, err := repo_model.GetRepoWatchers(ctx, ctx.Repo.Repository.ID, ctx.Doer, utils.GetListOptions(ctx))
+	listOptions := utils.GetListOptions(ctx)
+	subscribers, total, err := repo_model.GetRepoWatchers(ctx, ctx.Repo.Repository.ID, ctx.Doer, listOptions)
 	if err != nil {
 		ctx.APIErrorInternal(err)
 		return
@@ -55,6 +56,7 @@ func ListSubscribers(ctx *context.APIContext) {
 		users[i] = convert.ToUser(ctx, subscriber, ctx.Doer)
 	}
 
+	ctx.SetLinkHeader(total, listOptions.PageSize)
 	ctx.SetTotalCountHeader(total)
 	ctx.JSON(http.StatusOK, users)
 }

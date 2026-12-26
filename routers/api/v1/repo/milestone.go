@@ -61,8 +61,9 @@ func ListMilestones(ctx *context.APIContext) {
 
 	isClosed := common.ParseIssueFilterStateIsClosed(ctx.FormString("state"))
 
+	listOptions := utils.GetListOptions(ctx)
 	milestones, total, err := db.FindAndCount[issues_model.Milestone](ctx, issues_model.FindMilestoneOptions{
-		ListOptions: utils.GetListOptions(ctx),
+		ListOptions: listOptions,
 		RepoID:      ctx.Repo.Repository.ID,
 		IsClosed:    isClosed,
 		Name:        ctx.FormString("name"),
@@ -77,6 +78,7 @@ func ListMilestones(ctx *context.APIContext) {
 		apiMilestones[i] = convert.ToAPIMilestone(milestones[i])
 	}
 
+	ctx.SetLinkHeader(total, listOptions.PageSize)
 	ctx.SetTotalCountHeader(total)
 	ctx.JSON(http.StatusOK, &apiMilestones)
 }

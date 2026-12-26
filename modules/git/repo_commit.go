@@ -6,6 +6,7 @@ package git
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"io"
@@ -246,6 +247,7 @@ type CommitsByFileAndRangeOptions struct {
 	File     string
 	Not      string
 	Page     int
+	PageSize int // defaults to setting.Git.CommitsRangeSize
 	Since    string
 	Until    string
 
@@ -255,11 +257,11 @@ type CommitsByFileAndRangeOptions struct {
 
 // CommitsByFileAndRange return the commits according revision file and the page
 func (repo *Repository) CommitsByFileAndRange(ctx context.Context, opts CommitsByFileAndRangeOptions) (commits []*Commit, hasMore bool, _ error) {
-	limit := setting.Git.CommitsRangeSize
+	limit := cmp.Or(opts.PageSize, setting.Git.CommitsRangeSize)
 	gitCmd := gitcmd.NewCommand("--no-pager", "log").
 		AddArguments("--pretty=tformat:%H").
 		AddOptionFormat("--max-count=%d", limit+1).
-		AddOptionFormat("--skip=%d", (opts.Page-1)*setting.Git.CommitsRangeSize)
+		AddOptionFormat("--skip=%d", (opts.Page-1)*limit)
 	if opts.FollowRename {
 		gitCmd.AddArguments("--follow")
 	}

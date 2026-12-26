@@ -49,7 +49,8 @@ func ListLabels(ctx *context.APIContext) {
 	//   default:
 	//     "$ref": "#/responses/error"
 
-	labels, err := issues_model.GetLabelsByRepoID(ctx, ctx.Repo.Repository.ID, ctx.FormString("sort"), utils.GetListOptions(ctx))
+	listOptions := utils.GetListOptions(ctx)
+	labels, err := issues_model.GetLabelsByRepoID(ctx, ctx.Repo.Repository.ID, ctx.FormString("sort"), listOptions)
 	if err != nil {
 		ctx.APIErrorInternal(err)
 		return
@@ -61,6 +62,7 @@ func ListLabels(ctx *context.APIContext) {
 		return
 	}
 
+	ctx.SetLinkHeader(count, listOptions.PageSize)
 	ctx.SetTotalCountHeader(count)
 	ctx.JSON(http.StatusOK, convert.ToLabelList(labels, ctx.Repo.Repository, nil))
 }

@@ -75,6 +75,7 @@ func ListHooks(ctx *context.APIContext) {
 		}
 	}
 
+	ctx.SetLinkHeader(count, opts.PageSize)
 	ctx.SetTotalCountHeader(count)
 	ctx.JSON(http.StatusOK, &apiHooks)
 }

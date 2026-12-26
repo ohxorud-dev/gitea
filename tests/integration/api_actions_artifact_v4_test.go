@@ -742,6 +742,10 @@ func TestActionsArtifactV4ListAndGetPublicApi(t *testing.T) {
 	err := json.Unmarshal(resp.Body.Bytes(), &listResp)
 	assert.NoError(t, err)
 
+	req = NewRequestWithBody(t, "GET", fmt.Sprintf("/api/v1/repos/%s/actions/artifacts?limit=1", repo.FullName()), nil).
+		AddTokenAuth(token)
+	assert.Contains(t, MakeRequest(t, req, http.StatusOK).Header().Get("Link"), `rel="next"`)
+
 	for _, artifact := range listResp.Entries {
 		assert.Contains(t, artifact.URL, fmt.Sprintf("/api/v1/repos/%s/actions/artifacts/%d", repo.FullName(), artifact.ID))
 		assert.Contains(t, artifact.ArchiveDownloadURL, fmt.Sprintf("/api/v1/repos/%s/actions/artifacts/%d/zip", repo.FullName(), artifact.ID))
@@ -912,6 +916,10 @@ func testActionRunAttemptArtifactV4(t *testing.T, repo *repo_model.Repository, s
 		runArtifactNames = append(runArtifactNames, artifact.Name)
 	}
 	assert.ElementsMatch(t, []string{"artifact-attempt-1", "artifact-shared", "artifact-attempt-2", "artifact-shared"}, runArtifactNames)
+	req = NewRequest(t, "GET", fmt.Sprintf("/api/v1/repos/%s/%s/actions/runs/%d/artifacts?limit=1", repo.OwnerName, repo.Name, run.ID))
+	resp = session.MakeRequest(t, req, http.StatusOK)
+	assert.Contains(t, resp.Header().Get("Link"), `rel="next"`)
+	assert.Equal(t, "4", resp.Header().Get("X-Total-Count"))
 
 	// the result should contain 2 artifacts when query by name=artifact-shared
 	req = NewRequest(t, "GET", fmt.Sprintf("/api/v1/repos/%s/%s/actions/runs/%d/artifacts?name=artifact-shared", repo.OwnerName, repo.Name, run.ID))

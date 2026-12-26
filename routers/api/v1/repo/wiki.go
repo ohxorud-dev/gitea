@@ -422,7 +422,7 @@ func ListPageRevisions(ctx *context.APIContext) {
 		return
 	}
 
-	// FIXME: SetLinkHeader missing
+	ctx.SetLinkHeader(commitsCount, setting.Git.CommitsRangeSize)
 	ctx.SetTotalCountHeader(commitsCount)
 	ctx.JSON(http.StatusOK, convert.ToWikiCommitList(commitsHistory, commitsCount))
 }

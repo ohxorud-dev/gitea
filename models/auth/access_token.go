@@ -151,7 +151,7 @@ func (opts ListAccessTokensOptions) ToConds() builder.Cond {
 }
 
 func (opts ListAccessTokensOptions) ToOrders() string {
-	return "created_unix DESC"
+	return "created_unix DESC, id DESC"
 }
 
 // TouchAccessToken records a token use at most once a minute, re-checked in SQL so concurrent stale copies write once.

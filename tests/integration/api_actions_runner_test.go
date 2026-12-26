@@ -73,6 +73,7 @@ func testActionsRunnerGroups(t *testing.T) {
 	}
 	assert.Equal(t, map[string]bool{"Default": false, "global-gpu": true, "org-gpu": false}, listGroups(orgGroupsURL, token, 3))
 	assert.Equal(t, map[string]bool{"global-gpu": true}, listGroups(orgGroupsURL+"?page=2&limit=1", token, 3))
+	assert.Contains(t, MakeRequest(t, NewRequest(t, "GET", adminGroupsURL+"?limit=1").AddTokenAuth(adminToken), http.StatusOK).Header().Get("Link"), `rel="next"`)
 	assert.Equal(t, map[string]bool{"Default": false, "global-gpu": true}, listGroups(orgGroupsURL+"?visible_to_repository=repo3", token, 2))
 	assert.Equal(t, map[string]bool{"Default": false, "global-gpu": false, "unused": false}, listGroups(adminGroupsURL, adminToken, 3))
 
@@ -129,6 +130,9 @@ func testActionsRunnerAdmin(t *testing.T) {
 	req = NewRequest(t, "GET", "/api/v1/admin/actions/runners").AddTokenAuth(token)
 	runnerListResp := MakeRequest(t, req, http.StatusOK)
 	runnerList := DecodeJSON(t, runnerListResp, &api.ActionRunnersResponse{})
+
+	req = NewRequest(t, "GET", "/api/v1/admin/actions/runners?limit=1").AddTokenAuth(token)
+	assert.Contains(t, MakeRequest(t, req, http.StatusOK).Header().Get("Link"), `rel="next"`)
 
 	idx := slices.IndexFunc(runnerList.Entries, func(e *api.ActionRunner) bool { return e.ID == 34349 })
 	require.NotEqual(t, -1, idx)

@@ -45,7 +45,8 @@ func ListStargazers(ctx *context.APIContext) {
 	//   default:
 	//     "$ref": "#/responses/error"
 
-	stargazers, total, err := repo_model.GetStargazers(ctx, ctx.Repo.Repository, ctx.Doer, utils.GetListOptions(ctx))
+	listOptions := utils.GetListOptions(ctx)
+	stargazers, total, err := repo_model.GetStargazers(ctx, ctx.Repo.Repository, ctx.Doer, listOptions)
 	if err != nil {
 		ctx.APIErrorInternal(err)
 		return
@@ -55,6 +56,7 @@ func ListStargazers(ctx *context.APIContext) {
 		users[i] = convert.ToUser(ctx, stargazer, ctx.Doer)
 	}
 
+	ctx.SetLinkHeader(total, listOptions.PageSize)
 	ctx.SetTotalCountHeader(total)
 	ctx.JSON(http.StatusOK, users)
 }

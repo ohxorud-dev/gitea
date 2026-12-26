@@ -111,6 +111,11 @@ func TestAPIReposGitCommitList(t *testing.T) {
 			[]string{"c8e31bc7688741a5287fcde4fbb8fc129ca07027"},
 			[][]string{{"test.csv"}},
 		},
+		{
+			"FileHistoryLimit", "repo16/commits?path=readme.md&limit=1&page=2", "3",
+			[]string{"27566bd5738fc8b4e3fef3c5e72cce608537bd95"},
+			[][]string{{"readme.md"}},
+		},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			req := NewRequestf(t, "GET", "/api/v1/repos/%s/%s", user.Name, testCase.path).
