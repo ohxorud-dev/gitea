@@ -46,8 +46,9 @@ function initEditPreviewTab(elForm: HTMLFormElement) {
   const elDiffPanel = elForm.querySelector('.tab[data-tab="diff"]');
   if (elDiffTab && elDiffPanel) {
     // the "diff" tab only exists for an existing file, but not for a new file
+    const originalTreePath = elDiffTab.getAttribute('data-tree-path')!; // "#tree_path" holds the new name after a rename
     elDiffTab.addEventListener('click', async () => {
-      const diffUrl = `${repoLink}/_preview/${pathEscapeSegments(branchName)}/${pathEscapeSegments(elTreePath.value)}`;
+      const diffUrl = `${repoLink}/_preview/${pathEscapeSegments(branchName)}/${pathEscapeSegments(originalTreePath)}`;
       const resp = diffFetch.request(diffUrl, {method: 'POST', data: new URLSearchParams({content: elTextarea.value})});
       resp.onResponseError((details) => showErrorToast(`Failed to render diff: ${details.message}`, {duration: 2500}));
       await resp.fetchText((data) => elDiffPanel.innerHTML = data);

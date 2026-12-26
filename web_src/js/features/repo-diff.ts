@@ -35,7 +35,14 @@ function initDiffFileViewToggle(el: HTMLElement) {
     hideElem(queryElemSiblings(target));
     showElem(target);
     const elRichDiff = target.querySelector<HTMLElement>('[data-rich-diff-link]'); // replaced once loaded, kept to retry on failure
-    if (elRichDiff) performFetchAction(elRichDiff, {method: 'GET', url: elRichDiff.getAttribute('data-rich-diff-link')!, successSync: '$this'});
+    if (!elRichDiff) return;
+    const elForm = elRichDiff.closest<HTMLFormElement>('.repository.editor form'); // the editor's new content is not committed yet
+    performFetchAction(elRichDiff, {
+      method: elForm ? 'POST' : 'GET',
+      url: elRichDiff.getAttribute('data-rich-diff-link')!,
+      data: elForm ? new FormData(elForm) : undefined,
+      successSync: '$this',
+    });
   }));
 }
 

@@ -6,6 +6,7 @@ package repo
 import (
 	"net/http"
 
+	"gitea.dev/modules/markup"
 	"gitea.dev/modules/setting"
 	"gitea.dev/services/context"
 	files_service "gitea.dev/services/repository/files"
@@ -33,6 +34,13 @@ func DiffPreviewPost(ctx *context.Context) {
 		return
 	}
 	newContent := editorContentWithDominantLineEnding(ctx.FormString("content"), oldContent)
+	canRichDiff := markup.IsInlineRenderedFile(treePath)
+	if canRichDiff && ctx.FormString("display") == "rendered" {
+		diffHTML, err := diffRichDiffEditorContent(ctx, treePath, newContent)
+		respondRichDiff(ctx, diffHTML, err)
+		return
+	}
+
 	diff, err := files_service.GetDiffPreview(ctx, ctx.Repo.Repository, ctx.Repo.BranchName, treePath, oldContent, newContent)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
@@ -40,6 +48,9 @@ func DiffPreviewPost(ctx *context.Context) {
 	}
 
 	if len(diff.Files) != 0 {
+		if canRichDiff {
+			diff.Files[0].RichDiffLink = ctx.Link + "?display=rendered"
+		}
 		ctx.Data["File"] = diff.Files[0]
 	}
 

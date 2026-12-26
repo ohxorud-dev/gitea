@@ -209,6 +209,12 @@ func testEditorDiffPreview(t *testing.T) {
 	})
 	resp := session.MakeRequest(t, req, http.StatusOK)
 	assert.Contains(t, resp.Body.String(), `<span class="added-code"> (Edited)</span>`)
+
+	richDiffLink := NewHTMLParser(t, resp.Body).Find("[data-rich-diff-link]").AttrOr("data-rich-diff-link", "")
+	resp = session.MakeRequest(t, NewRequestWithValues(t, "POST", richDiffLink, map[string]string{
+		"content": "# repo1\n\nSummary for repo1",
+	}), http.StatusOK)
+	assert.Contains(t, resp.Body.String(), `<del class="rich-diff-removed">Description</del><ins class="rich-diff-added">Summary</ins> for repo1`)
 }
 
 func testEditorPatchFile(t *testing.T) {

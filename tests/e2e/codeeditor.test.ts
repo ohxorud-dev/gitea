@@ -51,11 +51,16 @@ test('preview and propose a markdown edit', async ({page, request}) => {
     'href', new URL(`${repoPath}/src/branch/main/docs/notes.md`, page.url()).href,
   );
 
+  const fileName = main.getByPlaceholder('Name your file…', {exact: true});
+  await fileName.fill('renamed-guide.md');
   await main.getByText('Preview Changes', {exact: true}).click();
   const addedRow = main.getByRole('row', {name: `3 + ### ${proposedHeading}`, exact: true});
   const unchangedRow = main.getByRole('row', {name: `1 1 ${unchangedLine}`, exact: true});
   await expect(addedRow).toBeVisible();
   await expect(unchangedRow).toBeVisible();
+  await main.getByRole('button', {name: 'View Rendered', exact: true}).click();
+  await expect(main.locator('.rich-diff-block-added').getByRole('heading', {name: proposedHeading, exact: true})).toBeVisible();
+  await fileName.fill('guide.md');
 
   await main.getByRole('radio', {
     name: 'Create a new branch for this commit and start a pull request.', exact: true,

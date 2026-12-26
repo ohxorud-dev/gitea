@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
+	"io"
 	"net/http"
 	"path"
 	"strings"
@@ -33,6 +34,10 @@ func RichDiff(ctx *context.Context) {
 		return
 	}
 	diffHTML, err := diffRichDiffFiles(ctx, oldPath, newPath)
+	respondRichDiff(ctx, diffHTML, err)
+}
+
+func respondRichDiff(ctx *context.Context, diffHTML template.HTML, err error) {
 	if errors.Is(err, util.ErrContentTooLarge) {
 		err = util.ErrorWrapTranslatable(err, "repo.diff.file_suppressed")
 	}
@@ -53,7 +58,27 @@ func diffRichDiffFiles(ctx *context.Context, oldPath, newPath string) (template.
 	if err != nil {
 		return "", err
 	}
-	diffHTML, err := htmldiff.Diff(oldHTML, newHTML, commitIDRemover(oldCommitID, newCommitID))
+	return diffRichDiffHTML(ctx, oldHTML, newHTML, oldCommitID, newCommitID)
+}
+
+// diffRichDiffEditorContent compares a file of the current commit with its edited content
+func diffRichDiffEditorContent(ctx *context.Context, treePath, content string) (template.HTML, error) {
+	if int64(len(content)) >= setting.UI.MaxDisplayFileSize {
+		return "", util.ErrContentTooLarge
+	}
+	commitID, oldHTML, err := renderRichDiffFile(ctx, ctx.Repo.CommitID, treePath)
+	if err != nil {
+		return "", err
+	}
+	newHTML, err := renderRichDiffContent(ctx, commitID, treePath, strings.NewReader(content))
+	if err != nil {
+		return "", err
+	}
+	return diffRichDiffHTML(ctx, oldHTML, newHTML, commitID)
+}
+
+func diffRichDiffHTML(ctx *context.Context, oldHTML, newHTML string, commitIDs ...string) (template.HTML, error) {
+	diffHTML, err := htmldiff.Diff(oldHTML, newHTML, commitIDRemover(commitIDs...))
 	if err != nil {
 		return "", err
 	}
@@ -83,16 +108,21 @@ func renderRichDiffFile(ctx *context.Context, commitRef, treePath string) (commi
 	defer reader.Close()
 
 	commitID = commit.ID.String()
+	rendered, err = renderRichDiffContent(ctx, commitID, treePath, reader)
+	return commitID, rendered, err
+}
+
+func renderRichDiffContent(ctx *context.Context, commitID, treePath string, content io.Reader) (string, error) {
 	rctx := renderhelper.NewRenderContextRepoFile(ctx, ctx.Repo.Repository, renderhelper.RepoFileOptions{
 		CurrentRefSubURL: git.RefNameFromCommit(commitID).RefWebLinkPath(),
 		CurrentTreePath:  path.Dir(treePath),
 	}).WithRelativePath(treePath)
 
 	var sb strings.Builder
-	if err := markup.RenderWithRenderer(rctx, markup.DetectRendererTypeByFilename(treePath), charset.ToUTF8WithFallbackReader(reader, charset.ConvertOpts{}), &sb); err != nil {
-		return "", "", fmt.Errorf("renderRichDiffFile: %w", err)
+	if err := markup.RenderWithRenderer(rctx, markup.DetectRendererTypeByFilename(treePath), charset.ToUTF8WithFallbackReader(content, charset.ConvertOpts{}), &sb); err != nil {
+		return "", fmt.Errorf("renderRichDiffContent: %w", err)
 	}
-	return commitID, sb.String(), nil
+	return sb.String(), nil
 }
 
 // commitIDRemover makes links comparable, each version links to its own commit

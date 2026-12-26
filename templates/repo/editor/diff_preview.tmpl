@@ -1,13 +1,26 @@
 {{if .File}}
 <div class="diff-file-box">
-	<div class="ui attached table segment">
-		<div class="file-body file-code code-diff code-diff-unified unicode-escaped">
+	{{if .File.RichDiffLink}}
+	<div class="flex-text-block tw-justify-end tw-p-2">
+		<div class="ui compact icon buttons" data-global-init="initDiffFileViewToggle">
+			<button type="button" class="ui tiny basic button file-view-toggle active" data-toggle-selector="#diff-source-{{.File.NameHash}}" data-tooltip-content="{{ctx.Locale.Tr "repo.file_view_source"}}">{{svg "octicon-code"}}</button>
+			<button type="button" class="ui tiny basic button file-view-toggle" data-toggle-selector="#diff-rendered-{{.File.NameHash}}" data-tooltip-content="{{ctx.Locale.Tr "repo.file_view_rendered"}}">{{svg "octicon-file"}}</button>
+		</div>
+	</div>
+	{{end}}
+	<div class="ui attached table segment unicode-escaped">
+		<div id="diff-source-{{.File.NameHash}}" class="file-body file-code code-diff code-diff-unified">
 			<table data-paste-markdown-skip>
 				<tbody>
 					{{template "repo/diff/section_unified" dict "file" .File}}
 				</tbody>
 			</table>
 		</div>
+		{{if .File.RichDiffLink}}
+		<div id="diff-rendered-{{.File.NameHash}}" class="file-body tw-hidden">
+			<div class="is-loading tw-py-8" data-rich-diff-link="{{.File.RichDiffLink}}"></div>
+		</div>
+		{{end}}
 	</div>
 </div>
 {{else}}
