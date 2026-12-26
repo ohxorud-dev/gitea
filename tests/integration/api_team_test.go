@@ -169,6 +169,7 @@ func TestAPITeam(t *testing.T) {
 			Description:             &editDescription,
 			Permission:              "admin",
 			IncludesAllRepositories: &editFalse,
+			Units:                   []string{"repo.code", "repo.pulls", "repo.releases"},
 		}
 
 		req = NewRequestWithJSON(t, "PATCH", fmt.Sprintf("/api/v1/teams/%d", teamID), teamToEdit).
@@ -214,11 +215,13 @@ func TestAPITeam(t *testing.T) {
 		MakeRequest(t, req, http.StatusNoContent)
 		unittest.AssertNotExistsBean(t, &organization.Team{ID: teamID})
 
-		// create team again via UnitsMap (granular: do not send permission=write).
+		// create team again via UnitsMap, it takes precedence over Permission and Units
 		teamToCreate = &api.CreateTeamOption{
 			Name:                    "team2",
 			Description:             "team two",
 			IncludesAllRepositories: true,
+			Permission:              "admin",
+			Units:                   []string{"repo.code"},
 			UnitsMap:                map[string]string{"repo.code": "read", "repo.issues": "write", "repo.wiki": "none"},
 			Visibility:              api.TeamVisibilityPrivate,
 		}
@@ -230,6 +233,14 @@ func TestAPITeam(t *testing.T) {
 		checkTeamBean(t, apiTeam.ID, teamToCreate.Name, teamToCreate.Description, teamToCreate.IncludesAllRepositories, api.AccessLevelNameNone, teamToCreate.UnitsMap)
 		assert.Equal(t, api.TeamVisibilityPrivate, apiTeam.Visibility)
 		teamID = apiTeam.ID
+
+		// a missing or invalid permission is rejected, not stored as "none"
+		for _, opt := range []api.EditTeamOption{
+			{Units: []string{"repo.code"}},
+			{UnitsMap: map[string]string{"repo.code": "owner"}},
+		} {
+			MakeRequest(t, NewRequestWithJSON(t, "PATCH", fmt.Sprintf("/api/v1/teams/%d", teamID), opt).AddTokenAuth(token), http.StatusBadRequest)
+		}
 
 		// Create a team with permission=write, then edit it to granular permissions later, team's permission should be reset to none
 		req = NewRequestWithJSON(t, "PATCH", fmt.Sprintf("/api/v1/teams/%d", teamID), api.EditTeamOption{

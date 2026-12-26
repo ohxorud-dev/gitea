@@ -157,13 +157,23 @@ func EditWikiPage(ctx *context.APIContext) {
 		return
 	}
 
+	if (form.Title == "" || form.Title == curPage.WebTitle) && form.ContentBase64 == nil {
+		if wikiPage := getWikiPage(ctx, ctxWiki, curPage.GitPath); wikiPage != nil {
+			ctx.JSON(http.StatusOK, wikiPage)
+		}
+		return
+	}
+
 	form.Title = util.IfZero(form.Title, curPage.WebTitle)
 	form.Message = util.IfZero(form.Message, fmt.Sprintf("Update %q", form.Title))
 
-	content, err := base64.StdEncoding.DecodeString(form.ContentBase64)
-	if err != nil {
-		ctx.APIError(http.StatusBadRequest, err.Error())
-		return
+	var content []byte
+	if form.ContentBase64 != nil {
+		var err error
+		if content, err = base64.StdEncoding.DecodeString(*form.ContentBase64); err != nil {
+			ctx.APIError(http.StatusBadRequest, err.Error())
+			return
+		}
 	}
 
 	newGitPath, err := wiki_service.EditWikiPage(ctxWiki, ctx.Doer, wiki_service.EditWikiPageOptions{
@@ -171,6 +181,7 @@ func EditWikiPage(ctx *context.APIContext) {
 		NewGitDir:     curPage.GitDir,
 		WikiTitle:     form.Title,
 		WikiContent:   string(content),
+		KeepContent:   form.ContentBase64 == nil,
 		FileExt:       curPage.PageExt,
 		CommitMessage: form.Message,
 	})

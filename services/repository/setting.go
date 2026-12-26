@@ -26,8 +26,10 @@ func UpdateRepositoryUnits(ctx context.Context, repo *repo_model.Repository, uni
 		units = slices.DeleteFunc(units, func(u repo_model.RepoUnit) bool { return u.Config == nil && repo.UnitEnabled(ctx, u.Type) }) // keep their stored config
 
 		// Delete existing settings of units before adding again
-		for _, u := range units {
+		for i, u := range units {
 			deleteUnitTypes = append(deleteUnitTypes, u.Type)
+			stored := repo.MustGetUnit(ctx, u.Type) // public access is only changed by UpdateRepoUnitPublicAccess
+			units[i].AnonymousAccessMode, units[i].EveryoneAccessMode = stored.AnonymousAccessMode, stored.EveryoneAccessMode
 		}
 
 		for _, u := range units {

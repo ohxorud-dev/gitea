@@ -5453,6 +5453,7 @@
             "additionalProperties": {
               "type": "string"
             },
+            "description": "Permission per unit (none/read/write/admin), takes precedence over permission and units",
             "example": {
               "repo.actions": "read",
               "repo.code": "read",
@@ -5461,7 +5462,7 @@
               "repo.issues": "write",
               "repo.packages": "read",
               "repo.projects": "none",
-              "repo.pulls": "owner",
+              "repo.pulls": "write",
               "repo.releases": "none",
               "repo.wiki": "admin"
             },
@@ -6807,13 +6808,14 @@
             "additionalProperties": {
               "type": "string"
             },
+            "description": "Permission per unit (none/read/write/admin), takes precedence over permission and units",
             "example": {
               "repo.code": "read",
               "repo.ext_issues": "none",
               "repo.ext_wiki": "none",
               "repo.issues": "write",
               "repo.projects": "none",
-              "repo.pulls": "owner",
+              "repo.pulls": "write",
               "repo.releases": "none",
               "repo.wiki": "admin"
             },
@@ -6947,7 +6949,7 @@
       "EditWikiPageOptions": {
         "properties": {
           "content_base64": {
-            "description": "content must be base64 encoded",
+            "description": "content must be base64 encoded. omit to keep unchanged, an empty string empties the page",
             "type": "string",
             "x-go-name": "ContentBase64"
           },

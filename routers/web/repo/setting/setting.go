@@ -479,14 +479,7 @@ func handleSettingsPostPushMirrorAdd(ctx *context.Context) {
 }
 
 func newRepoUnit(repo *repo_model.Repository, unitType unit_model.Type, config convert.Conversion) repo_model.RepoUnit {
-	repoUnit := repo_model.RepoUnit{RepoID: repo.ID, Type: unitType, Config: config}
-	for _, u := range repo.Units {
-		if u.Type == unitType {
-			repoUnit.EveryoneAccessMode = u.EveryoneAccessMode
-			repoUnit.AnonymousAccessMode = u.AnonymousAccessMode
-		}
-	}
-	return repoUnit
+	return repo_model.RepoUnit{RepoID: repo.ID, Type: unitType, Config: config}
 }
 
 func handleSettingsPostAdvanced(ctx *context.Context) {

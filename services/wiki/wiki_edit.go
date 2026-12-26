@@ -34,6 +34,7 @@ type EditWikiPageOptions struct {
 	WikiContent     string
 	FileExt         string
 	CommitMessage   string
+	KeepContent     bool // keep the old page's content and ignore WikiContent
 	createDirectory bool
 }
 
@@ -214,10 +215,19 @@ func EditWikiPage(ctxWiki *WikiContext, doer *user_model.User, opts EditWikiPage
 			newContent = util.NormalizeStringEOL(newContent)
 		}
 
-		// HINT: No lfs support at present
-		objectHash, err := tmpRepo.gitRepo.HashObjectBytes(ctx, []byte(newContent))
-		if err != nil {
-			return err
+		var objectHash git.ObjectID
+		if opts.KeepContent {
+			oldEntry, err := tmpCommit.GetTreeEntryByPath(ctx, tmpRepo.gitRepo, opts.OldGitPath)
+			if err != nil {
+				return err
+			}
+			objectHash = oldEntry.ID
+		} else {
+			// HINT: No lfs support at present
+			objectHash, err = tmpRepo.gitRepo.HashObjectBytes(ctx, []byte(newContent))
+			if err != nil {
+				return err
+			}
 		}
 
 		if err := tmpRepo.gitRepo.AddObjectToIndex(ctx, "100644", objectHash, newGitPath); err != nil {

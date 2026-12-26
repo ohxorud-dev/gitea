@@ -194,6 +194,17 @@ func TestAPIGetWikiPage(t *testing.T) {
 			assert.Equal(t, content, page.ContentBase64)
 		}
 
+		edit := func(pageName string, opts api.EditWikiPageOptions) *api.WikiPage {
+			req := NewRequestWithJSON(t, "PATCH", "/api/v1/repos/user2/repo1/wiki/page/"+pageName, &opts).AddTokenAuth(token)
+			return DecodeJSON(t, MakeRequest(t, req, http.StatusOK), &api.WikiPage{})
+		}
+		renamed := edit("Home", api.EditWikiPageOptions{Title: "Renamed"})
+		assert.Equal(t, "Renamed", renamed.Title)
+		assert.Equal(t, base64.StdEncoding.EncodeToString([]byte(`Edited with title " "`)), renamed.ContentBase64)
+		unchanged := edit("Renamed", api.EditWikiPageOptions{Message: "only a message"})
+		assert.Equal(t, renamed.LastCommit.ID, unchanged.LastCommit.ID)
+		assert.Empty(t, edit("Renamed", api.EditWikiPageOptions{ContentBase64: new("")}).ContentBase64)
+
 		urlStr := fmt.Sprintf("/api/v1/repos/%s/%s/wiki/page/Page-With-Spaced-Name", username, "repo1")
 
 		req := NewRequestWithJSON(t, "PATCH", urlStr, &api.CreateWikiPageOptions{

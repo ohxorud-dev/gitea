@@ -14,6 +14,7 @@ import (
 	"time"
 
 	auth_model "gitea.dev/models/auth"
+	"gitea.dev/models/perm"
 	repo_model "gitea.dev/models/repo"
 	unit_model "gitea.dev/models/unit"
 	"gitea.dev/models/unittest"
@@ -462,6 +463,12 @@ func TestAPIRepoEdit(t *testing.T) {
 			DefaultDeleteBranchAfterMerge: &bFalse,
 		}).AddTokenAuth(token2)
 		_ = MakeRequest(t, req, http.StatusOK)
+
+		// Test enabling an already enabled unit; Its public access shall not be touched.
+		require.NoError(t, repo_model.UpdateRepoUnitPublicAccess(t.Context(), &repo_model.RepoUnit{RepoID: repo1.ID, Type: unit_model.TypeCode, AnonymousAccessMode: perm.AccessModeRead}))
+		MakeRequest(t, NewRequestWithJSON(t, "PATCH", url, &api.EditRepoOption{HasCode: &bTrue}).AddTokenAuth(token2), http.StatusOK)
+		codeUnit := unittest.AssertExistsAndLoadBean(t, &repo_model.RepoUnit{RepoID: repo1.ID, Type: unit_model.TypeCode})
+		assert.Equal(t, perm.AccessModeRead, codeUnit.AnonymousAccessMode)
 
 		// Test updating mirror password without changing the existing username
 		ctx := t.Context()

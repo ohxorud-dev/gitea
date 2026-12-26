@@ -155,10 +155,8 @@ func GetTeam(ctx *context.APIContext) {
 
 // assignTeamPermissionUnits sets authorize + team_unit rows.
 func assignTeamPermissionUnits(team *organization.Team, permission string, units []string, unitsMap map[string]string) (changed bool, _ error) {
-	if len(units) > 0 && len(unitsMap) > 0 {
-		return false, util.NewInvalidArgumentErrorf("only one of units or units_map can be set")
-	}
-	if len(units) > 0 {
+	// units is only a fallback for units_map (clients may send both), and "admin" always covers all units
+	if len(unitsMap) == 0 && permission != string(api.RepoWritePermissionAdmin) {
 		unitsMap = map[string]string{}
 		for _, unit := range units {
 			unitsMap[unit] = permission
@@ -172,6 +170,9 @@ func assignTeamPermissionUnits(team *organization.Team, permission string, units
 		team.Units = make([]*organization.TeamUnit, 0, len(unitsMap))
 		for unitKey, p := range unitsMap {
 			unitType, unitPerm := unit_model.TypeFromKey(unitKey), perm.ParseAccessMode(p)
+			if unitPerm == perm.AccessModeNone && p != perm.AccessModeNone.ToString() {
+				return false, util.NewInvalidArgumentErrorf("invalid permission %q for unit %q", p, unitKey)
+			}
 			team.Units = append(team.Units, &organization.TeamUnit{OrgID: team.OrgID, Type: unitType, AccessMode: unitPerm})
 		}
 	} else {

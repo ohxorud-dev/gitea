@@ -29419,6 +29419,7 @@
           ]
         },
         "units_map": {
+          "description": "Permission per unit (none/read/write/admin), takes precedence over permission and units",
           "type": "object",
           "additionalProperties": {
             "type": "string"
@@ -29432,7 +29433,7 @@
             "repo.issues": "write",
             "repo.packages": "read",
             "repo.projects": "none",
-            "repo.pulls": "owner",
+            "repo.pulls": "write",
             "repo.releases": "none",
             "repo.wiki": "admin"
           }
@@ -30785,6 +30786,7 @@
           ]
         },
         "units_map": {
+          "description": "Permission per unit (none/read/write/admin), takes precedence over permission and units",
           "type": "object",
           "additionalProperties": {
             "type": "string"
@@ -30796,7 +30798,7 @@
             "repo.ext_wiki": "none",
             "repo.issues": "write",
             "repo.projects": "none",
-            "repo.pulls": "owner",
+            "repo.pulls": "write",
             "repo.releases": "none",
             "repo.wiki": "admin"
           }
@@ -30934,7 +30936,7 @@
       "type": "object",
       "properties": {
         "content_base64": {
-          "description": "content must be base64 encoded",
+          "description": "content must be base64 encoded. omit to keep unchanged, an empty string empties the page",
           "type": "string",
           "x-go-name": "ContentBase64"
         },
