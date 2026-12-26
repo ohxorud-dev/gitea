@@ -33,7 +33,6 @@ import (
 	"gitea.dev/modules/validation"
 	"gitea.dev/modules/web"
 	"gitea.dev/routers/api/v1/utils"
-	actions_service "gitea.dev/services/actions"
 	"gitea.dev/services/audit"
 	"gitea.dev/services/context"
 	"gitea.dev/services/convert"
@@ -678,19 +677,10 @@ func updateBasicProperties(ctx *context.APIContext, opts api.EditRepoOption) err
 		}
 	}
 
-	// Default branch only updated if changed and exist or the repository is empty
-	updateRepoLicense := false
-	oldDefaultBranch := ""
-	if opts.DefaultBranch != nil && repo.DefaultBranch != *opts.DefaultBranch && (repo.IsEmpty || git.IsBranchExist(ctx, ctx.Repo.Repository, *opts.DefaultBranch)) {
-		oldDefaultBranch = repo.DefaultBranch
+	// an empty repository has no branch for SetRepoDefaultBranch to find, only the name is stored
+	emptyRepoBranchChanged := repo.IsEmpty && opts.DefaultBranch != nil && repo.DefaultBranch != *opts.DefaultBranch
+	if emptyRepoBranchChanged {
 		repo.DefaultBranch = *opts.DefaultBranch
-		if !repo.IsEmpty {
-			if err := git.SetDefaultBranch(ctx, repo, repo.DefaultBranch); err != nil {
-				ctx.APIErrorInternal(err)
-				return err
-			}
-			updateRepoLicense = true
-		}
 	}
 
 	if err := repo_service.UpdateRepository(ctx, repo, visibilityChanged); err != nil {
@@ -698,20 +688,15 @@ func updateBasicProperties(ctx *context.APIContext, opts api.EditRepoOption) err
 		return err
 	}
 
-	if oldDefaultBranch != "" {
-		actions_service.SwitchSchedulesToDefaultBranch(ctx, repo, oldDefaultBranch)
-		audit.Record(ctx, audit_model.RepositoryBranchDefault, repo, "default_branch", repo.DefaultBranch)
-	}
-
 	if visibilityChanged {
 		audit.Record(ctx, audit_model.RepositoryVisibility, repo, "visibility", repo.IsPrivate)
 	}
 
-	if updateRepoLicense {
-		if err := repo_service.AddRepoToLicenseUpdaterQueue(&repo_service.LicenseUpdaterOptions{
-			RepoID: ctx.Repo.Repository.ID,
-		}); err != nil {
-			ctx.APIErrorInternal(err)
+	if emptyRepoBranchChanged {
+		audit.Record(ctx, audit_model.RepositoryBranchDefault, repo, "default_branch", repo.DefaultBranch)
+	} else if opts.DefaultBranch != nil && *opts.DefaultBranch != "" {
+		if err := repo_service.SetRepoDefaultBranch(ctx, repo, *opts.DefaultBranch); err != nil {
+			ctx.APIErrorAuto(err)
 			return err
 		}
 	}

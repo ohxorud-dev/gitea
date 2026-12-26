@@ -371,8 +371,11 @@ func SyncPullMirror(ctx context.Context, repoID int64) bool {
 			return false
 		}
 		// upstream may have renamed its default branch; the mirror sync lock is held, and mirrors take no pushes
+		oldDefaultBranch := m.Repo.DefaultBranch
 		if err := repo_service.SyncDefaultBranch(ctx, m.Repo, gitRepo); err != nil {
 			log.Error("SyncMirrors [repo: %-v]: SyncDefaultBranch: %v", m.Repo, err)
+		} else if m.Repo.DefaultBranch != oldDefaultBranch {
+			repo_service.OnDefaultBranchChanged(audit.WithDoer(ctx, m.Repo.MustOwner(ctx)), m.Repo, oldDefaultBranch)
 		}
 	}
 

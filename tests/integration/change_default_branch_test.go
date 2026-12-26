@@ -9,10 +9,12 @@ import (
 	"strconv"
 	"testing"
 
+	auth_model "gitea.dev/models/auth"
 	repo_model "gitea.dev/models/repo"
 	"gitea.dev/models/unittest"
 	user_model "gitea.dev/models/user"
 	"gitea.dev/modules/git"
+	api "gitea.dev/modules/structs"
 	"gitea.dev/tests"
 
 	"github.com/stretchr/testify/assert"
@@ -90,6 +92,18 @@ func TestChangeDefaultBranch(t *testing.T) {
 			},
 		}
 		checkDivergence(t, session, branchesURL, newDefaultBranch, expectedBranchToDivergenceAfter)
+
+		token := getTokenForLoggedInUser(t, session, auth_model.AccessTokenScopeWriteRepository)
+		req = NewRequestWithJSON(t, "PATCH", fmt.Sprintf("/api/v1/repos/%s/%s", owner.Name, repo.Name), &api.EditRepoOption{
+			DefaultBranch: new("master"),
+		}).AddTokenAuth(token)
+		MakeRequest(t, req, http.StatusOK)
+		checkDivergence(t, session, branchesURL, "master", expectedBranchToDivergenceBefore)
+
+		req = NewRequestWithJSON(t, "PATCH", fmt.Sprintf("/api/v1/repos/%s/%s", owner.Name, repo.Name), &api.EditRepoOption{
+			DefaultBranch: new("does-not-exist"),
+		}).AddTokenAuth(token)
+		MakeRequest(t, req, http.StatusNotFound)
 	})
 }
 

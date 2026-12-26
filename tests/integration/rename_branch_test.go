@@ -8,9 +8,12 @@ import (
 	"net/url"
 	"testing"
 
+	audit_model "gitea.dev/models/audit"
 	git_model "gitea.dev/models/git"
 	repo_model "gitea.dev/models/repo"
 	"gitea.dev/models/unittest"
+	"gitea.dev/modules/setting"
+	"gitea.dev/modules/test"
 	"gitea.dev/tests"
 
 	"github.com/stretchr/testify/assert"
@@ -22,6 +25,7 @@ func TestRenameBranch(t *testing.T) {
 
 func testRenameBranch(t *testing.T, u *url.URL) {
 	defer tests.PrepareTestEnv(t)()
+	defer test.MockVariableValue(&setting.Audit.RecordOutput, setting.AuditRecordOutputDatabase)()
 
 	unittest.AssertExistsAndLoadBean(t, &git_model.Branch{RepoID: 1, Name: "master"})
 
@@ -46,6 +50,7 @@ func testRenameBranch(t *testing.T, u *url.URL) {
 	// check db
 	repo1 := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: 1})
 	assert.Equal(t, "main", repo1.DefaultBranch)
+	unittest.AssertExistsAndLoadBean(t, &audit_model.Event{Action: audit_model.RepositoryBranchDefault, ScopeID: repo1.ID})
 
 	// create branch1
 	req = NewRequestWithValues(t, "POST", "/user2/repo1/branches/_new/branch/main", map[string]string{

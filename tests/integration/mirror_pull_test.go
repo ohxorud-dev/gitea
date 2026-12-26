@@ -200,6 +200,7 @@ func TestMirrorPull(t *testing.T) {
 
 func TestMirrorPullUpstreamDefaultBranchRenamed(t *testing.T) {
 	onGiteaRun(t, func(t *testing.T, u *url.URL) {
+		defer test.MockVariableValue(&setting.Audit.RecordOutput, setting.AuditRecordOutputDatabase)()
 		ctx := t.Context()
 		user := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: 2})
 		repo := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: 1})
@@ -220,6 +221,7 @@ func TestMirrorPullUpstreamDefaultBranchRenamed(t *testing.T) {
 
 		mirrorRepo = unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: mirrorRepo.ID})
 		assert.Equal(t, "main", mirrorRepo.DefaultBranch)
+		unittest.AssertExistsAndLoadBean(t, &audit_model.Event{Action: audit_model.RepositoryBranchDefault, ScopeID: mirrorRepo.ID, ActorID: user.ID})
 		gitDefault, err := git.GetDefaultBranch(ctx, mirrorRepo)
 		require.NoError(t, err)
 		assert.Equal(t, "main", gitDefault)

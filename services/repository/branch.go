@@ -570,6 +570,7 @@ func RenameBranch(ctx context.Context, repo *repo_model.Repository, doer *user_m
 
 	if isDefault {
 		actions_service.SwitchSchedulesToDefaultBranch(ctx, repo, from)
+		notify_service.ChangeDefaultBranch(ctx, repo)
 	}
 
 	notify_service.DeleteRef(ctx, doer, repo, git.RefNameFromBranch(from))
@@ -816,6 +817,12 @@ func SetRepoDefaultBranch(ctx context.Context, repo *repo_model.Repository, newB
 		return err
 	}
 
+	OnDefaultBranchChanged(ctx, repo, oldDefaultBranchName)
+	return nil
+}
+
+// OnDefaultBranchChanged updates everything that follows the default branch
+func OnDefaultBranchChanged(ctx context.Context, repo *repo_model.Repository, oldDefaultBranchName string) {
 	actions_service.SwitchSchedulesToDefaultBranch(ctx, repo, oldDefaultBranchName)
 
 	if !repo.IsEmpty {
@@ -832,8 +839,6 @@ func SetRepoDefaultBranch(ctx context.Context, repo *repo_model.Repository, newB
 	}
 
 	notify_service.ChangeDefaultBranch(ctx, repo)
-
-	return nil
 }
 
 // BranchDivergingInfo contains the information about the divergence of a head branch to the base branch.
