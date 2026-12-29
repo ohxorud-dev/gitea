@@ -401,19 +401,17 @@ func detectWorkflowMatch(ctx context.Context, gitRepo *git.Repository, commit *g
 		pullRequestPayload := payloadAs[*api.PullRequestPayload](payload, inputEvent)
 		return matchPullRequestEvent(ctx, gitRepo, pullRequestPayload, evt, pathFilter)
 
-	case // pull_request_review
+	case // pull_request_review, pull_request_review_comment
 		webhook_module.HookEventPullRequestReviewApproved,
-		webhook_module.HookEventPullRequestReviewRejected:
+		webhook_module.HookEventPullRequestReviewRejected,
+		webhook_module.HookEventPullRequestReviewComment,
+		webhook_module.HookEventPullRequestReviewDismissed:
 		reviewPayload := payloadAs[*api.PullRequestPayload](payload, inputEvent)
-		if matchPullRequestReviewEvent(reviewPayload, evt) {
-			return detectMatched
+		matchReview := matchPullRequestReviewEvent
+		if evt.Name == GithubEventPullRequestReviewComment {
+			matchReview = matchPullRequestReviewCommentEvent
 		}
-		return detectNotApplicable
-
-	case // pull_request_review_comment
-		webhook_module.HookEventPullRequestReviewComment:
-		reviewCommentPayload := payloadAs[*api.PullRequestPayload](payload, inputEvent)
-		if matchPullRequestReviewCommentEvent(reviewCommentPayload, evt) {
+		if matchReview(reviewPayload, evt) {
 			return detectMatched
 		}
 		return detectNotApplicable
@@ -674,18 +672,19 @@ func matchPullRequestReviewEvent(prPayload *api.PullRequestPayload, evt *jobpars
 		case "types":
 			// See https://docs.github.com/en/actions/using-workflows/events-that-trigger-workflows#pull_request_review
 			// Activity types with the same name:
-			// NONE
+			// dismissed
 			// Activity types need to be converted:
 			// reviewed -> submitted
 			// reviewed -> edited
-			// Unsupported activity types:
-			// dismissed
 
 			actions := make([]string, 0)
-			if prPayload.Action == api.HookIssueReviewed {
+			switch prPayload.Action {
+			case api.HookIssueReviewed:
 				// the `reviewed` HookIssueAction can match the two activity types: `submitted` and `edited`
 				// See https://docs.github.com/en/actions/using-workflows/events-that-trigger-workflows#pull_request_review
 				actions = append(actions, "submitted", "edited")
+			case api.HookIssueReviewDismissed:
+				actions = append(actions, "dismissed")
 			}
 
 			for _, val := range vals {

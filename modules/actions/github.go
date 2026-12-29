@@ -108,7 +108,8 @@ func canGithubEventMatch(eventName string, triggedEvent webhook_module.HookEvent
 		switch triggedEvent {
 		case webhook_module.HookEventPullRequestReviewApproved,
 			webhook_module.HookEventPullRequestReviewComment,
-			webhook_module.HookEventPullRequestReviewRejected:
+			webhook_module.HookEventPullRequestReviewRejected,
+			webhook_module.HookEventPullRequestReviewDismissed:
 			return true
 
 		default:

@@ -319,11 +319,25 @@ func TestDetectMatched(t *testing.T) {
 			expected:     detectMatched,
 		},
 		{
-			desc:         "HookEventPullRequestReviewRejected(pull_request_review_rejected) doesn't match GithubEventPullRequestReview(pull_request_review) with `dismissed` activity type (we don't support `dismissed` at present)",
+			desc:         "HookEventPullRequestReviewComment(pull_request_review_comment) matches GithubEventPullRequestReview(pull_request_review) with `submitted` activity type",
+			triggedEvent: webhook_module.HookEventPullRequestReviewComment,
+			payload:      &api.PullRequestPayload{Action: api.HookIssueReviewed},
+			yamlOn:       "on:\n  pull_request_review:\n    types: [submitted]",
+			expected:     detectMatched,
+		},
+		{
+			desc:         "HookEventPullRequestReviewRejected(pull_request_review_rejected) doesn't match GithubEventPullRequestReview(pull_request_review) with `dismissed` activity type",
 			triggedEvent: webhook_module.HookEventPullRequestReviewRejected,
 			payload:      &api.PullRequestPayload{Action: api.HookIssueReviewed},
 			yamlOn:       "on:\n  pull_request_review:\n    types: [dismissed]",
 			expected:     detectNotApplicable,
+		},
+		{
+			desc:         "HookEventPullRequestReviewDismissed(pull_request_review_dismissed) matches GithubEventPullRequestReview(pull_request_review) with `dismissed` activity type",
+			triggedEvent: webhook_module.HookEventPullRequestReviewDismissed,
+			payload:      &api.PullRequestPayload{Action: api.HookIssueReviewDismissed},
+			yamlOn:       "on:\n  pull_request_review:\n    types: [dismissed]",
+			expected:     detectMatched,
 		},
 		{
 			desc:         "HookEventRelease(release) `published` action matches GithubEventRelease(release) with `published` activity type",

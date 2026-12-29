@@ -464,6 +464,39 @@ func (n *actionsNotifier) PullRequestReview(ctx context.Context, pr *issues_mode
 		}).Notify(ctx)
 }
 
+func (n *actionsNotifier) PullReviewDismiss(ctx context.Context, doer *user_model.User, review *issues_model.Review, comment *issues_model.Comment) {
+	ctx = withMethod(ctx, "PullReviewDismiss")
+
+	if err := review.LoadReviewer(ctx); err != nil {
+		log.Error("LoadReviewer: %v", err)
+		return
+	}
+	if err := review.Issue.LoadPullRequest(ctx); err != nil {
+		log.Error("LoadPullRequest: %v", err)
+		return
+	}
+	permission, err := access_model.GetIndividualUserRepoPermission(ctx, review.Issue.Repo, doer)
+	if err != nil {
+		log.Error("GetIndividualUserRepoPermission: %v", err)
+		return
+	}
+
+	newNotifyInput(review.Issue.Repo, doer, webhook_module.HookEventPullRequestReviewDismissed).
+		WithPullRequest(review.Issue.PullRequest).
+		WithPayload(&api.PullRequestPayload{
+			Action:            api.HookIssueReviewDismissed,
+			Index:             review.Issue.Index,
+			PullRequest:       convert.ToPayloadPullRequest(ctx, review.Issue.PullRequest, nil),
+			RequestedReviewer: convert.ToUser(ctx, review.Reviewer, nil),
+			Repository:        convert.ToRepo(ctx, review.Issue.Repo, permission),
+			Sender:            convert.ToUser(ctx, doer, nil),
+			Review: &api.ReviewPayload{
+				Type:    string(util.Iif(review.Type == issues_model.ReviewTypeApprove, webhook_module.HookEventPullRequestReviewApproved, webhook_module.HookEventPullRequestReviewRejected)),
+				Content: comment.Content,
+			},
+		}).Notify(ctx)
+}
+
 func (n *actionsNotifier) PullRequestReviewRequest(ctx context.Context, doer *user_model.User, issue *issues_model.Issue, reviewer *user_model.User, isRequest bool, comment *issues_model.Comment) {
 	if !issue.IsPull {
 		log.Warn("PullRequestReviewRequest: issue is not a pull request: %v", issue.ID)

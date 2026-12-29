@@ -107,13 +107,14 @@ func (h HookEventType) IsPullRequest() bool {
 }
 
 // IsPullRequestReview returns true for pull request review events
-// (approved, rejected, comment). These events use the same PullRequestPayload
+// (approved, rejected, comment, dismissed). These events use the same PullRequestPayload
 // as regular pull_request events.
 func (h HookEventType) IsPullRequestReview() bool {
 	switch h {
 	case HookEventPullRequestReviewApproved,
 		HookEventPullRequestReviewRejected,
-		HookEventPullRequestReviewComment:
+		HookEventPullRequestReviewComment,
+		HookEventPullRequestReviewDismissed:
 		return true
 	default:
 		return false

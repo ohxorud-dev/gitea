@@ -123,7 +123,8 @@ func getCommitStatusEventNameAndCommitID(run *actions_model.ActionRun) (event, c
 		commitID = payload.PullRequest.Head.Sha
 	case webhook_module.HookEventPullRequestReviewApproved,
 		webhook_module.HookEventPullRequestReviewRejected,
-		webhook_module.HookEventPullRequestReviewComment:
+		webhook_module.HookEventPullRequestReviewComment,
+		webhook_module.HookEventPullRequestReviewDismissed:
 		event = run.TriggerEvent
 		commitID = run.CommitSHA
 	case webhook_module.HookEventRelease, webhook_module.HookEventWorkflowDispatch, webhook_module.HookEventMergeGroup:
