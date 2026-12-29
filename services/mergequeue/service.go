@@ -192,6 +192,15 @@ func loadEntries(ctx context.Context, rows []*pull_model.MergeQueueEntry, baseRe
 	return entries, nil
 }
 
+// LoadMerges rebuilds the entries of merged pull requests, which are deleted on merge
+func LoadMerges(ctx context.Context, repo *repo_model.Repository, merges []issues_model.MergeQueueMerge) ([]*QueueEntry, error) {
+	rows := make([]*pull_model.MergeQueueEntry, len(merges))
+	for i, merge := range merges {
+		rows[i] = &pull_model.MergeQueueEntry{PullID: merge.PullID, EnqueuerID: merge.MergerID} // the queue merges as the enqueuer
+	}
+	return loadEntries(ctx, rows, repo)
+}
+
 func loadQueue(ctx context.Context, repo *repo_model.Repository, branch string) ([]*QueueEntry, error) {
 	rows, err := pull_model.GetMergeQueueEntries(ctx, repo.ID, branch)
 	if err != nil {

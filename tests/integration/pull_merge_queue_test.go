@@ -160,6 +160,16 @@ func TestPullMergeQueue(t *testing.T) {
 	_, err = db.GetEngine(ctx).NoAutoTime().Insert(&issues_model.Comment{Type: issues_model.CommentTypePRRemovedFromMergeQueue, IssueID: pr.IssueID, CreatedUnix: mergedPR.MergedUnix - 30})
 	require.NoError(t, err)
 	assert.Contains(t, queueStats(), "30 day merge count 0")
+
+	// two pull requests of one group, the one with the lower ID was queued last
+	_, err = db.GetEngine(ctx).ID(1).Cols("merged_unix").NoAutoTime().Update(&issues_model.PullRequest{MergedUnix: mergedPR.MergedUnix})
+	require.NoError(t, err)
+	_, err = db.GetEngine(ctx).NoAutoTime().Insert([]*issues_model.Comment{
+		{Type: issues_model.CommentTypePRAddedToMergeQueue, IssueID: pr.IssueID, CreatedUnix: mergedPR.MergedUnix - 20},
+		{Type: issues_model.CommentTypePRAddedToMergeQueue, IssueID: 2, CreatedUnix: mergedPR.MergedUnix - 10},
+	})
+	require.NoError(t, err)
+	assert.Regexp(t, `Recently merged .*#2 merged by .*#3 merged by user2 .*30 day merge count 2`, queueStats())
 }
 
 func TestPullMergeQueueInvalidationAndBranchProtection(t *testing.T) {

@@ -143,13 +143,20 @@ func MergeQueue(ctx *context.Context) {
 		ctx.ServerErrorAuto(err)
 		return
 	}
-	if recent := merges[:min(len(merges), 10)]; len(recent) > 0 {
+	recent := merges[:min(len(merges), 10)]
+	if len(recent) > 0 {
 		var queued int64
 		for _, merge := range recent {
 			queued += int64(merge.MergedUnix - merge.QueuedUnix)
 		}
 		ctx.Data["MergeQueueETA"] = util.TimeEstimateString(queued / int64(len(recent)))
 	}
+	recentlyMerged, err := mergequeue.LoadMerges(ctx, repo, recent)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.Data["MergeQueueRecentlyMerged"] = recentlyMerged
 	ctx.Data["MergeQueueMergeCount"] = len(merges)
 	ctx.Data["Title"] = ctx.Tr("repo.pulls.merge_queue.title")
 	ctx.Data["PageIsPullList"] = true

@@ -89,6 +89,36 @@
 						{{end}}
 					</div>
 				</div>
+				{{if .MergeQueueRecentlyMerged}}
+					<h4 class="ui top attached header flex-text-block">
+						{{svg "octicon-git-merge"}} {{ctx.Locale.Tr "repo.pulls.merge_queue.recently_merged"}}
+					</h4>
+					<div class="ui attached segment">
+						<div class="flex-divided-list items-with-main">
+							{{range $entry := .MergeQueueRecentlyMerged}}
+								{{$pull := $entry.PullRequest}}
+								<div class="item">
+									<div class="item-leading">{{template "shared/issueicon" dict "Issue" $pull.Issue}}</div>
+									<div class="item-main">
+										<div class="item-header">
+											<div class="tw-min-w-0">
+												<a class="list-item-large-title" href="{{$pull.Issue.Link}}">{{$pull.Issue.Title | ctx.RenderUtils.RenderIssueSimpleTitle}}</a>
+											</div>
+										</div>
+										<div class="item-body">
+											<span>
+												<a class="index" href="{{$pull.Issue.Link}}">#{{$pull.Issue.Index}}</a>
+												{{$merger := HTMLFormat `<a class="muted" href="%s">%s %s</a>` $entry.Enqueuer.HomeLink (ctx.AvatarUtils.Avatar $entry.Enqueuer 16) $entry.Enqueuer.GetDisplayName}}
+												{{ctx.Locale.Tr "repo.pulls.merge_queue.merged_by" $merger (DateUtils.TimeSince $pull.MergedUnix)}}
+												· <a class="muted tw-font-mono" href="{{$.RepoLink}}/commit/{{$pull.MergedCommitID}}">{{ShortSha $pull.MergedCommitID}}</a>
+											</span>
+										</div>
+									</div>
+								</div>
+							{{end}}
+						</div>
+					</div>
+				{{end}}
 			</div>
 			<div class="tw-w-[230px] tw-flex tw-flex-col tw-gap-4">
 				{{if .MergeQueueETA}}

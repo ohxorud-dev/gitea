@@ -187,6 +187,19 @@ func TestProcessQueueBuildFailuresAndDisabledPulls(t *testing.T) {
 	require.NoError(t, processQueue(ctx, repo.ID, branch))
 	assert.False(t, git.IsReferenceExist(ctx, repo, entry.GroupRef))
 	assertRemoved(t, conflictingPR, issues_model.MergeQueueRemovedNotMergeable)
+
+	enqueuePull(t, emptyPR, false) // then merged without the queue
+	_, err = db.GetEngine(ctx).Where("issue_id = ? AND type = ?", emptyPR.IssueID, issues_model.CommentTypePRAddedToMergeQueue).
+		Cols("created_unix").NoAutoTime().Update(&issues_model.Comment{CreatedUnix: 1})
+	require.NoError(t, err)
+	emptyPR.HasMerged, emptyPR.MergedCommitID, emptyPR.MergedUnix = true, base, 2
+	_, err = db.GetEngine(ctx).ID(emptyPR.ID).Cols("has_merged", "merged_commit_id", "merged_unix").NoAutoTime().Update(emptyPR)
+	require.NoError(t, err)
+	require.NoError(t, processQueue(ctx, repo.ID, branch))
+	assertRemoved(t, emptyPR, issues_model.MergeQueueRemovedAlreadyMerged)
+	merges, err := issues_model.FindMergeQueueMerges(ctx, repo.ID, branch, 0)
+	require.NoError(t, err)
+	assert.Empty(t, merges)
 }
 
 type mergeQueueEvents struct {

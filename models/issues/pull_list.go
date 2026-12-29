@@ -424,6 +424,8 @@ func GetPullRequestByIssueIDs(ctx context.Context, issueIDs []int64) (PullReques
 }
 
 type MergeQueueMerge struct {
+	PullID     int64
+	MergerID   int64
 	MergedUnix timeutil.TimeStamp
 	QueuedUnix timeutil.TimeStamp
 }
@@ -431,11 +433,11 @@ type MergeQueueMerge struct {
 func FindMergeQueueMerges(ctx context.Context, repoID int64, branch string, since timeutil.TimeStamp) ([]MergeQueueMerge, error) {
 	var merges []MergeQueueMerge
 	return merges, db.GetEngine(ctx).Table("pull_request").
-		Select("pull_request.merged_unix, MAX(comment.created_unix) AS queued_unix").
+		Select("pull_request.id AS pull_id, pull_request.merger_id, pull_request.merged_unix, MAX(comment.created_unix) AS queued_unix").
 		Join("INNER", "comment", "comment.issue_id = pull_request.issue_id AND comment.type = ? AND comment.created_unix <= pull_request.merged_unix", CommentTypePRAddedToMergeQueue).
 		Where(builder.Eq{"pull_request.base_repo_id": repoID, "pull_request.base_branch": branch, "pull_request.has_merged": true}.And(builder.Gte{"pull_request.merged_unix": since})).
-		And("NOT EXISTS (SELECT 1 FROM comment removed WHERE removed.issue_id = pull_request.issue_id AND removed.type = ? AND removed.created_unix >= comment.created_unix AND removed.created_unix <= pull_request.merged_unix)", CommentTypePRRemovedFromMergeQueue).
-		GroupBy("pull_request.id, pull_request.merged_unix").
-		OrderBy("pull_request.merged_unix DESC").
+		And("NOT EXISTS (SELECT 1 FROM comment removed WHERE removed.issue_id = pull_request.issue_id AND removed.type = ? AND removed.created_unix >= comment.created_unix)", CommentTypePRRemovedFromMergeQueue).
+		GroupBy("pull_request.id, pull_request.merger_id, pull_request.merged_unix").
+		OrderBy("pull_request.merged_unix DESC, queued_unix DESC, pull_request.id DESC"). // a group merges within the same second
 		Find(&merges)
 }

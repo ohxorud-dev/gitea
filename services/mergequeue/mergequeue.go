@@ -387,7 +387,7 @@ func (s *queueState) removeEntries(ctx context.Context, reason issues_model.Merg
 func removeEntry(ctx context.Context, repo *repo_model.Repository, entry *pull_model.MergeQueueEntry, pr *issues_model.PullRequest, doer *user_model.User, reason issues_model.MergeQueueRemovalReason, failureMessage string) error {
 	deleted, err := db.WithTx2(ctx, func(ctx context.Context) (bool, error) {
 		deleted, err := pull_model.DeleteMergeQueueEntry(ctx, entry.PullID)
-		if err != nil || !deleted || pr == nil || reason == issues_model.MergeQueueRemovedMerged || reason == issues_model.MergeQueueRemovedAlreadyMerged {
+		if err != nil || !deleted || pr == nil || reason == issues_model.MergeQueueRemovedMerged {
 			return deleted, err
 		}
 		if err := pr.LoadIssue(ctx); err != nil {
